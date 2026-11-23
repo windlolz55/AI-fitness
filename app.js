@@ -501,6 +501,9 @@ function applyFoodOverrides() {
             if (typeof ov.name === 'string' && ov.name.trim()) {
                 food.name = ov.name.trim();
             }
+            if (typeof ov.note === 'string') {
+                food.note = ov.note;
+            }
         }
     });
     if (ovUpdated) {
@@ -2378,6 +2381,10 @@ function renderDBContent(searchQuery = '') {
             unitName = `<div style="font-size: 12px; color: var(--text-muted); font-weight: normal; margin-top: 2px;">1份 <span style="color:#aaa;">(約 ${estWeight}g)</span></div>`;
         }
 
+        const noteBadge = (food.note && food.note.trim())
+            ? `<i class="fa-solid fa-note-sticky" style="color: #feca57; font-size: 11px; margin-left: 5px; vertical-align: middle;" title="含備註"></i>`
+            : '';
+
         if (isFoodDBEditMode) {
             const isSelected = selectedFoodDbIds.has(food.id);
             return `
@@ -2389,7 +2396,7 @@ function renderDBContent(searchQuery = '') {
                     </div>
                     <div style="margin-right: 12px; width: 44px; height: 44px; background: ${catColor}20; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${renderIcon}</div>
                     <div style="min-width: 0; flex: 1;">
-                        <h4 style="line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${displayName}${unitName}</h4>
+                        <h4 style="line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${displayName}${noteBadge}${unitName}</h4>
                         <p><span style="color: #ff6b6b; font-weight: 600;">${Math.round(food.cals * 10) / 10}</span> ${food.name.includes("100g") ? "kcal / 100g" : "kcal / 份"}</p>
                     </div>
                 </div>
@@ -2404,7 +2411,7 @@ function renderDBContent(searchQuery = '') {
                 <div style="display:flex; align-items:center;">
                     <div style="margin-right: 12px; width: 48px; height: 48px; background: ${catColor}20; border-radius: 12px; display: flex; align-items: center; justify-content: center;">${renderIcon}</div>
                     <div>
-                        <h4 style="line-height: 1.2;">${displayName}${unitName}</h4>
+                        <h4 style="line-height: 1.2;">${displayName}${noteBadge}${unitName}</h4>
                         <p><span style="color: #ff6b6b; font-weight: 600;">${Math.round(food.cals * 10) / 10}</span> ${food.name.includes("100g") ? "kcal / 100g" : "kcal / 份"}</p>
                     </div>
                 </div>
@@ -2724,9 +2731,119 @@ function selectFood(foodId) {
     }
     
     document.getElementById('setup-grams').value = defaultAmount;
+    syncFoodNoteUI();
     updateFoodSetup();
     document.getElementById('food-setup-modal').classList.add('open');
 }
+
+let foodNoteSaveTimer = null;
+
+function updateFoodNoteBtnStyle(hasNote, isOpen) {
+    const btn = document.getElementById('btn-toggle-food-note');
+    const icon = document.getElementById('food-note-btn-icon');
+    if (!btn || !icon) return;
+    if (hasNote || isOpen) {
+        btn.style.color = '#feca57';
+        btn.style.background = 'rgba(254, 202, 87, 0.14)';
+        btn.style.borderColor = 'rgba(254, 202, 87, 0.4)';
+        icon.className = 'fa-solid fa-note-sticky';
+    } else {
+        btn.style.color = 'var(--text-muted)';
+        btn.style.background = 'var(--bg-main)';
+        btn.style.borderColor = 'var(--card-border)';
+        icon.className = 'fa-regular fa-note-sticky';
+    }
+}
+
+function syncFoodNoteUI() {
+    const panel = document.getElementById('food-note-panel');
+    const input = document.getElementById('setup-food-note-input');
+    const btn = document.getElementById('btn-toggle-food-note');
+    if (panel) panel.style.display = 'none';
+    if (!selectedFood) return;
+    const isTemp = String(selectedFood.id || '').startsWith('temp_');
+    if (btn) btn.style.display = isTemp ? 'none' : 'inline-flex';
+    const noteStr = selectedFood.note || '';
+    if (input) {
+        input.value = noteStr;
+        input.style.height = 'auto';
+    }
+    updateFoodNoteBtnStyle(Boolean(noteStr.trim()), false);
+}
+
+window.toggleFoodNotePanel = function(e) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    if (!selectedFood) return;
+    const panel = document.getElementById('food-note-panel');
+    const input = document.getElementById('setup-food-note-input');
+    if (!panel) return;
+    const isOpening = panel.style.display === 'none';
+    panel.style.display = isOpening ? 'block' : 'none';
+    const hasNote = Boolean((selectedFood.note || '').trim());
+    updateFoodNoteBtnStyle(hasNote, isOpening);
+    if (isOpening && input) {
+        input.style.height = 'auto';
+        input.style.height = Math.max(54, input.scrollHeight) + 'px';
+        if (!hasNote) setTimeout(() => input.focus(), 50);
+    }
+};
+
+function saveSelectedFoodNote(noteVal) {
+    if (!selectedFood || String(selectedFood.id || '').startsWith('temp_')) return;
+    selectedFood.note = noteVal;
+    const dbItem = foodDatabase.foods.find(f => f.id === selectedFood.id);
+    if (dbItem) dbItem.note = noteVal;
+
+    if (String(selectedFood.id).startsWith('cf_') || customFoods.some(f => f.id === selectedFood.id)) {
+        const cItem = customFoods.find(f => f.id === selectedFood.id);
+        if (cItem) {
+            cItem.note = noteVal;
+            setAndSync('customFoods', JSON.stringify(customFoods));
+        }
+    }
+
+    if (!foodOverrides) foodOverrides = {};
+    foodOverrides[selectedFood.id] = {
+        ...(foodOverrides[selectedFood.id] || {}),
+        note: noteVal
+    };
+    setAndSync('foodOverrides', JSON.stringify(foodOverrides));
+    if (typeof triggerAutoSync === 'function') triggerAutoSync();
+
+    const searchInput = document.getElementById('food-search-input');
+    if (searchInput && !document.getElementById('food-db-modal').classList.contains('hidden')) {
+        renderDBContent(searchInput.value);
+    }
+}
+
+(function initFoodNoteInput() {
+    const noteInput = document.getElementById('setup-food-note-input');
+    if (noteInput) {
+        noteInput.addEventListener('input', () => {
+            if (!selectedFood) return;
+            noteInput.style.height = 'auto';
+            noteInput.style.height = Math.max(54, noteInput.scrollHeight) + 'px';
+            const val = noteInput.value;
+            selectedFood.note = val;
+            updateFoodNoteBtnStyle(Boolean(val.trim()), true);
+
+            const statusEl = document.getElementById('food-note-save-status');
+            if (statusEl) {
+                statusEl.innerText = '儲存中...';
+                statusEl.style.opacity = '0.8';
+            }
+            if (foodNoteSaveTimer) clearTimeout(foodNoteSaveTimer);
+            foodNoteSaveTimer = setTimeout(() => {
+                saveSelectedFoodNote(val);
+                if (statusEl) {
+                    statusEl.innerText = '✓ 已儲存';
+                    statusEl.style.opacity = '1';
+                    setTimeout(() => { statusEl.style.opacity = '0'; }, 1500);
+                }
+            }, 350);
+        });
+    }
+})();
 
 window.toggleFoodNutritionEdit = function(e) {
     if (e && typeof e.stopPropagation === 'function') {
@@ -2886,11 +3003,13 @@ window.saveFoodNutritionEdit = function() {
     // 記錄到 foodOverrides 以持久化取代
     if (!foodOverrides) foodOverrides = {};
     foodOverrides[selectedFood.id] = {
+        ...(foodOverrides[selectedFood.id] || {}),
         ...(nameChanged || (foodOverrides[selectedFood.id] && foodOverrides[selectedFood.id].name) ? { name: newName } : {}),
         cals: safeCals,
         macros: { p: safePro, c: safeCarb, f: safeFat },
         ...(weightPerServing ? { weightPerServing } : {}),
-        ...(newCategory ? { categoryId: newCategory } : {})
+        ...(newCategory ? { categoryId: newCategory } : {}),
+        ...(typeof selectedFood.note === 'string' ? { note: selectedFood.note } : {})
     };
     setAndSync('foodOverrides', JSON.stringify(foodOverrides));
     if (typeof triggerAutoSync === 'function') triggerAutoSync();
@@ -3048,6 +3167,7 @@ window.openEditLogItem = function(logId) {
     const btnAddFood = document.getElementById('btn-add-food');
     if (btnAddFood) btnAddFood.innerText = '儲存修改';
 
+    syncFoodNoteUI();
     updateFoodSetup();
     document.getElementById('food-setup-modal').classList.add('open');
 };
