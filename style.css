@@ -1,30 +1,30 @@
 :root {
     /* Light Theme (Default) */
-    --bg-main: #f4f6f8;
-    --text-main: #333333;
-    --text-muted: #999999;
-    --accent-primary: #1dd1a1; /* Mint Green */
-    --accent-secondary: #00d2ff;
+    --bg-main: #f5f5f7;
+    --text-main: #18181b;
+    --text-muted: #71717a;
+    --accent-primary: #10b981;
+    --accent-secondary: #0ea5e9;
     --card-bg: #ffffff;
-    --card-border: rgba(0, 0, 0, 0.04);
-    --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.04);
+    --card-border: rgba(0, 0, 0, 0.08);
+    --card-shadow: none;
     
-    --carb-color: #FBBF24;
-    --pro-color: #38BDF8;
-    --fat-color: #A78BFA;
+    --carb-color: #eab308;
+    --pro-color: #38bdf8;
+    --fat-color: #a78bfa;
 }
 
 [data-theme="dark"] {
     color-scheme: dark;
     /* Dark Theme */
-    --bg-main: #121212;
-    --text-main: #ffffff;
-    --text-muted: #aaaaaa;
-    --accent-primary: #1dd1a1;
-    --accent-secondary: #00d2ff;
-    --card-bg: #1e1e1e;
-    --card-border: rgba(255, 255, 255, 0.05);
-    --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    --bg-main: #0e1014;
+    --text-main: #f4f4f5;
+    --text-muted: #8e94a0;
+    --accent-primary: #10b981;
+    --accent-secondary: #38bdf8;
+    --card-bg: #171a21;
+    --card-border: rgba(255, 255, 255, 0.08);
+    --card-shadow: none;
 }
 
 * {
@@ -72,9 +72,9 @@ body {
 .card {
     background: var(--card-bg);
     border: 1px solid var(--card-border);
-    border-radius: 24px;
+    border-radius: 16px;
     box-shadow: var(--card-shadow);
-    transition: background 0.3s ease, border-color 0.3s ease;
+    transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .hidden {
@@ -391,10 +391,10 @@ body {
 /* Dashboard Meal Cards */
 .meal-group-card {
     background: var(--card-bg);
-    border-radius: 24px;
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
     padding: 16px;
-    margin-bottom: 16px;
-    box-shadow: var(--card-shadow);
+    margin-bottom: 14px;
 }
 .meal-group-header {
     display: flex;
@@ -430,34 +430,39 @@ body {
     background: var(--accent-primary);
     color: #fff;
     border: none;
-    border-radius: 24px;
-    padding: 12px 24px;
-    font-size: 16px;
+    border-radius: 12px;
+    padding: 13px 20px;
+    font-size: 15px;
     font-weight: 600;
     cursor: pointer;
     width: 100%;
-    box-shadow: 0 4px 12px rgba(29, 209, 161, 0.3);
+    transition: opacity 0.15s ease;
 }
+.btn-primary:active { opacity: 0.85; }
 .btn-secondary {
     background: transparent;
     color: var(--text-main);
     border: 1px solid var(--card-border);
-    border-radius: 24px;
-    padding: 12px 24px;
-    font-size: 16px;
+    border-radius: 12px;
+    padding: 13px 20px;
+    font-size: 15px;
     cursor: pointer;
     width: 100%;
 }
 .input-field {
     width: 100%;
-    padding: 14px;
-    background: var(--card-bg);
+    padding: 12px 14px;
+    background: var(--bg-main);
     border: 1px solid var(--card-border);
     color: var(--text-main);
-    border-radius: 16px;
-    font-size: 16px;
+    border-radius: 12px;
+    font-size: 15px;
     margin-bottom: 12px;
-    transition: background 0.3s ease;
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+.input-field:focus {
+    outline: none;
+    border-color: var(--accent-primary);
 }
 .no-spinners::-webkit-inner-spin-button,
 .no-spinners::-webkit-outer-spin-button {
@@ -476,12 +481,10 @@ body {
     transform: translateX(-50%);
     width: 100%;
     max-width: 480px;
-    height: calc(80px + env(safe-area-inset-bottom));
+    height: calc(72px + env(safe-area-inset-bottom));
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--card-bg);
     border-top: 1px solid var(--card-border);
-    border-radius: 24px 24px 0 0;
-    box-shadow: 0 -4px 20px rgba(0,0,0,0.05);
     display: flex;
     justify-content: space-around;
     align-items: center;

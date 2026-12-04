@@ -4779,13 +4779,13 @@ function renderLogs() {
     const logDayTag = document.getElementById('log-daytype-tag');
     if (logDayTag) {
         if (curDayTargets.isRest) {
-            logDayTag.innerHTML = `🛌 休息日 <i class="fa-solid fa-arrows-rotate" style="font-size:10px;opacity:0.7;"></i>`;
-            logDayTag.style.background = 'rgba(255, 159, 67, 0.18)';
+            logDayTag.innerHTML = `休息日 <i class="fa-solid fa-arrows-rotate" style="font-size:10px;opacity:0.7;"></i>`;
+            logDayTag.style.background = 'rgba(255, 159, 67, 0.14)';
             logDayTag.style.color = '#ff9f43';
             logDayTag.title = '點擊切換為訓練日';
         } else {
-            logDayTag.innerHTML = `🏋️ 訓練日 <i class="fa-solid fa-arrows-rotate" style="font-size:10px;opacity:0.7;"></i>`;
-            logDayTag.style.background = 'rgba(29, 209, 161, 0.15)';
+            logDayTag.innerHTML = `訓練日 <i class="fa-solid fa-arrows-rotate" style="font-size:10px;opacity:0.7;"></i>`;
+            logDayTag.style.background = 'rgba(16, 185, 129, 0.14)';
             logDayTag.style.color = 'var(--accent-primary)';
             logDayTag.title = '點擊切換為休息日';
         }
