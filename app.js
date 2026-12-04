@@ -1618,15 +1618,30 @@ function closeWorkoutModal() {
     document.getElementById('workout-setup-modal').style.display = 'none';
 }
 
-// ─── Workout Rest Timer ───────────────────────────────────────────────────────
+// ─── Workout Rest Timer & Session Timer ───────────────────────────────────────
 const restTimerState = {
     defaultSec: parseInt(localStorage.getItem('rest_timer_default_sec')) || 90,
     totalSec: parseInt(localStorage.getItem('rest_timer_default_sec')) || 90,
     remainingSec: parseInt(localStorage.getItem('rest_timer_default_sec')) || 90,
     endTime: null,
     running: false,
-    intervalId: null
+    ringing: false,
+    intervalId: null,
+    alarmIntervalId: null
 };
+
+let restTimerAudioCtx = null;
+
+function unlockRestTimerAudio() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!restTimerAudioCtx) restTimerAudioCtx = new AudioCtx();
+        if (restTimerAudioCtx.state === 'suspended') {
+            restTimerAudioCtx.resume();
+        }
+    } catch (e) {}
+}
 
 function formatTimerMMSS(sec) {
     const s = Math.max(0, Math.ceil(sec));
@@ -1635,26 +1650,57 @@ function formatTimerMMSS(sec) {
     return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
+function formatDurationHMS(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
 function playRestTimerBeep() {
     try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        [0, 0.22, 0.44].forEach(offset => {
+        unlockRestTimerAudio();
+        if (!restTimerAudioCtx) return;
+        const ctx = restTimerAudioCtx;
+        [0, 0.2, 0.4].forEach(offset => {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.type = 'sine';
             osc.frequency.setValueAtTime(880, ctx.currentTime + offset);
-            gain.gain.setValueAtTime(0.18, ctx.currentTime + offset);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.16);
+            gain.gain.setValueAtTime(0.22, ctx.currentTime + offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.15);
             osc.connect(gain);
             gain.connect(ctx.destination);
             osc.start(ctx.currentTime + offset);
-            osc.stop(ctx.currentTime + offset + 0.17);
+            osc.stop(ctx.currentTime + offset + 0.16);
         });
     } catch (e) {}
     if (navigator.vibrate) {
-        try { navigator.vibrate([200, 100, 200]); } catch (e) {}
+        try { navigator.vibrate([250, 100, 250]); } catch (e) {}
+    }
+}
+
+function startRestAlarmLoop() {
+    stopRestAlarm();
+    restTimerState.ringing = true;
+    playRestTimerBeep();
+    restTimerState.alarmIntervalId = setInterval(() => {
+        if (!restTimerState.ringing) {
+            stopRestAlarm();
+            return;
+        }
+        playRestTimerBeep();
+    }, 1400);
+    updateRestTimerUI();
+}
+
+function stopRestAlarm() {
+    restTimerState.ringing = false;
+    if (restTimerState.alarmIntervalId) {
+        clearInterval(restTimerState.alarmIntervalId);
+        restTimerState.alarmIntervalId = null;
     }
 }
 
@@ -1665,18 +1711,33 @@ function updateRestTimerUI() {
     const label = document.getElementById('rest-timer-label');
     if (disp) {
         disp.innerText = formatTimerMMSS(restTimerState.remainingSec);
-        disp.style.color = restTimerState.remainingSec <= 0 ? 'var(--accent-primary)' : 'var(--text-main)';
+        disp.style.color = restTimerState.ringing ? '#ff4757' : (restTimerState.remainingSec <= 0 ? 'var(--accent-primary)' : 'var(--text-main)');
     }
     if (fill) {
         const pct = restTimerState.totalSec > 0 ? Math.max(0, Math.min(100, (restTimerState.remainingSec / restTimerState.totalSec) * 100)) : 0;
         fill.style.width = `${pct}%`;
+        fill.style.background = restTimerState.ringing ? '#ff4757' : 'var(--accent-primary)';
     }
     if (toggleBtn) {
-        toggleBtn.innerText = restTimerState.running ? '暫停' : (restTimerState.remainingSec <= 0 ? '重新開始' : '開始');
+        toggleBtn.classList.toggle('ringing', restTimerState.ringing);
+        toggleBtn.classList.toggle('primary', !restTimerState.ringing);
+        if (restTimerState.ringing) {
+            toggleBtn.innerText = '停止響鈴';
+        } else {
+            toggleBtn.innerText = restTimerState.running ? '暫停' : (restTimerState.remainingSec <= 0 ? '開始' : '開始');
+        }
     }
-    if (label && restTimerState.remainingSec > 0) {
-        label.innerText = restTimerState.running ? '休息倒數中...' : '組間休息計時';
-        label.style.color = 'var(--text-main)';
+    if (label) {
+        if (restTimerState.ringing) {
+            label.innerText = '時間到！點擊停止響鈴';
+            label.style.color = '#ff4757';
+        } else if (restTimerState.running) {
+            label.innerText = '休息倒數中...';
+            label.style.color = 'var(--accent-primary)';
+        } else {
+            label.innerText = '組間休息計時';
+            label.style.color = 'var(--text-main)';
+        }
     }
     document.querySelectorAll('.rest-preset-btn').forEach(btn => {
         btn.classList.toggle('active', parseInt(btn.getAttribute('data-sec')) === restTimerState.defaultSec);
@@ -1698,13 +1759,7 @@ function tickRestTimer() {
         restTimerState.running = false;
         restTimerState.endTime = null;
         stopRestTimerInterval();
-        updateRestTimerUI();
-        const label = document.getElementById('rest-timer-label');
-        if (label) {
-            label.innerText = '休息結束！開始下一組';
-            label.style.color = 'var(--accent-primary)';
-        }
-        playRestTimerBeep();
+        startRestAlarmLoop();
     } else {
         restTimerState.remainingSec = left;
         updateRestTimerUI();
@@ -1716,10 +1771,14 @@ window.toggleRestTimerBar = function() {
     if (!bar) return;
     const isHidden = bar.style.display === 'none';
     bar.style.display = isHidden ? 'block' : 'none';
-    if (isHidden) updateRestTimerUI();
+    if (isHidden) {
+        updateRestTimerUI();
+        updateSessionTimerUI();
+    }
 };
 
 window.closeRestTimerBar = function() {
+    stopRestAlarm();
     stopRestTimerInterval();
     restTimerState.running = false;
     restTimerState.endTime = null;
@@ -1727,24 +1786,29 @@ window.closeRestTimerBar = function() {
     if (bar) bar.style.display = 'none';
 };
 
-window.startRestTimer = function(seconds) {
+// 只切換目標秒數，不自動開始，等點擊「開始」再倒數
+window.selectRestTimerPreset = function(seconds) {
     const sec = Math.max(5, parseInt(seconds) || restTimerState.defaultSec);
+    stopRestAlarm();
+    stopRestTimerInterval();
     restTimerState.defaultSec = sec;
     restTimerState.totalSec = sec;
     restTimerState.remainingSec = sec;
-    restTimerState.running = true;
-    restTimerState.endTime = Date.now() + sec * 1000;
+    restTimerState.running = false;
+    restTimerState.endTime = null;
     try { localStorage.setItem('rest_timer_default_sec', String(sec)); } catch (e) {}
-
-    const bar = document.getElementById('rest-timer-bar');
-    if (bar) bar.style.display = 'block';
-
-    stopRestTimerInterval();
-    restTimerState.intervalId = setInterval(tickRestTimer, 200);
     updateRestTimerUI();
 };
 
 window.toggleRestTimerRunning = function() {
+    unlockRestTimerAudio();
+    if (restTimerState.ringing) {
+        stopRestAlarm();
+        restTimerState.totalSec = restTimerState.defaultSec;
+        restTimerState.remainingSec = restTimerState.defaultSec;
+        updateRestTimerUI();
+        return;
+    }
     if (restTimerState.running) {
         tickRestTimer();
         restTimerState.running = false;
@@ -1753,8 +1817,8 @@ window.toggleRestTimerRunning = function() {
         updateRestTimerUI();
     } else {
         if (restTimerState.remainingSec <= 0) {
-            startRestTimer(restTimerState.defaultSec);
-            return;
+            restTimerState.totalSec = restTimerState.defaultSec;
+            restTimerState.remainingSec = restTimerState.defaultSec;
         }
         restTimerState.running = true;
         restTimerState.endTime = Date.now() + restTimerState.remainingSec * 1000;
@@ -1765,17 +1829,18 @@ window.toggleRestTimerRunning = function() {
 };
 
 window.adjustRestTimer = function(deltaSec) {
-    const next = Math.max(0, Math.ceil(restTimerState.remainingSec) + deltaSec);
+    stopRestAlarm();
+    const next = Math.max(5, Math.ceil(restTimerState.remainingSec) + deltaSec);
     restTimerState.remainingSec = next;
     if (next > restTimerState.totalSec) restTimerState.totalSec = next;
     if (restTimerState.running) {
         restTimerState.endTime = Date.now() + next * 1000;
-        if (next === 0) tickRestTimer();
     }
     updateRestTimerUI();
 };
 
 window.resetRestTimer = function() {
+    stopRestAlarm();
     stopRestTimerInterval();
     restTimerState.running = false;
     restTimerState.endTime = null;
@@ -1783,6 +1848,114 @@ window.resetRestTimer = function() {
     restTimerState.remainingSec = restTimerState.defaultSec;
     updateRestTimerUI();
 };
+
+// ─── Workout Session Timer (Start to End) ─────────────────────────────────────
+let sessionTimerIntervalId = null;
+
+function getSessionStartTs() {
+    const raw = parseInt(localStorage.getItem('workout_session_start_ts'));
+    return (!isNaN(raw) && raw > 0) ? raw : null;
+}
+
+function formatClockHHMM(ts) {
+    const d = new Date(ts);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function updateSessionTimerUI() {
+    const startTs = getSessionStartTs();
+    const disp = document.getElementById('session-timer-display');
+    const btn = document.getElementById('btn-session-toggle');
+    const dot = document.getElementById('session-status-dot');
+    const info = document.getElementById('session-start-info');
+    const topIconBtn = document.getElementById('btn-open-rest-timer');
+
+    if (startTs) {
+        const elapsedSec = Math.max(0, (Date.now() - startTs) / 1000);
+        if (disp) {
+            disp.innerText = formatDurationHMS(elapsedSec);
+            disp.style.color = 'var(--accent-primary)';
+        }
+        if (btn) {
+            btn.innerText = '結束運動';
+            btn.style.background = 'rgba(255, 71, 87, 0.14)';
+            btn.style.borderColor = 'rgba(255, 71, 87, 0.45)';
+            btn.style.color = '#ff4757';
+        }
+        if (dot) {
+            dot.style.background = 'var(--accent-primary)';
+            dot.style.opacity = '1';
+        }
+        if (info) {
+            info.innerText = `${formatClockHHMM(startTs)} 開始`;
+            info.style.display = 'block';
+        }
+        if (topIconBtn) {
+            topIconBtn.style.color = '#ff9f43';
+        }
+    } else {
+        if (disp) {
+            disp.innerText = '00:00';
+            disp.style.color = 'var(--text-main)';
+        }
+        if (btn) {
+            btn.innerText = '開始運動';
+            btn.style.background = 'rgba(29, 209, 161, 0.12)';
+            btn.style.borderColor = 'rgba(29, 209, 161, 0.4)';
+            btn.style.color = 'var(--accent-primary)';
+        }
+        if (dot) {
+            dot.style.background = 'var(--text-muted)';
+            dot.style.opacity = '0.4';
+        }
+        if (info) info.style.display = 'none';
+        if (topIconBtn) {
+            topIconBtn.style.color = 'var(--accent-primary)';
+        }
+    }
+}
+
+function ensureSessionTimerLoop() {
+    if (sessionTimerIntervalId) clearInterval(sessionTimerIntervalId);
+    if (getSessionStartTs()) {
+        sessionTimerIntervalId = setInterval(updateSessionTimerUI, 1000);
+    }
+    updateSessionTimerUI();
+}
+
+window.toggleWorkoutSessionTimer = function() {
+    const startTs = getSessionStartTs();
+    if (!startTs) {
+        const now = Date.now();
+        try { localStorage.setItem('workout_session_start_ts', String(now)); } catch (e) {}
+        ensureSessionTimerLoop();
+    } else {
+        const endTs = Date.now();
+        const elapsedMin = Math.max(1, Math.round((endTs - startTs) / 60000));
+        const startStr = formatClockHHMM(startTs);
+        const endStr = formatClockHHMM(endTs);
+        const shouldSave = confirm(`本次運動時間：${startStr} ~ ${endStr}（共 ${elapsedMin} 分鐘）\n\n是否將 ${elapsedMin} 分鐘寫入今日運動時長？`);
+        try { localStorage.removeItem('workout_session_start_ts'); } catch (e) {}
+        if (sessionTimerIntervalId) {
+            clearInterval(sessionTimerIntervalId);
+            sessionTimerIntervalId = null;
+        }
+        if (shouldSave) {
+            const targetDate = (typeof selectedLogDate !== 'undefined' && selectedLogDate) || getTodayDateStr();
+            if (!dailyData[targetDate]) {
+                dailyData[targetDate] = { water: 0, weight: userProfile.weight || 70, burned: 0, burnedTime: 0 };
+            }
+            dailyData[targetDate].burnedTime = elapsedMin;
+            setAndSync('fitness_daily', JSON.stringify(dailyData));
+            if (typeof triggerAutoSync === 'function') triggerAutoSync();
+            if (targetDate === getTodayDateStr() && typeof updateDailyData === 'function') updateDailyData();
+            if (typeof renderWorkout === 'function') renderWorkout();
+        }
+        updateSessionTimerUI();
+    }
+};
+
+ensureSessionTimerLoop();
 
 function openAddExerciseModal() {
     document.getElementById('workout-index-val').value = -1;
@@ -2668,6 +2841,75 @@ function renderDBContent(searchQuery = '') {
         }
     }).join('');
 
+    // 4. 搜尋時同步從歷史飲食紀錄 (logs) 查找過去吃過的項目（包含已從自訂刪除的食物）
+    if (searchQuery.trim() !== '' && !isFoodDBEditMode) {
+        const q = searchQuery.trim().toLowerCase();
+        const sortedLogs = [...logs].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        const seenKeys = new Set();
+        const historyMatches = [];
+
+        sortedLogs.forEach(item => {
+            if (!item || !item.name) return;
+            const nameMatch = item.name.toLowerCase().includes(q);
+            const subMatch = Array.isArray(item.subItems) && item.subItems.some(s => (s.name || '').toLowerCase().includes(q));
+            if (!nameMatch && !subMatch) return;
+
+            const key = `${item.name.trim().toLowerCase()}|${Math.round(item.cal || 0)}`;
+            if (seenKeys.has(key)) return;
+            seenKeys.add(key);
+            historyMatches.push(item);
+        });
+
+        window._historySearchResults = historyMatches.slice(0, 20);
+
+        if (window._historySearchResults.length > 0) {
+            const historyHtml = window._historySearchResults.map((item, idx) => {
+                const dateShort = item.date ? item.date.slice(5).replace('-', '/') : '';
+                const calVal = Math.round((item.cal || 0) * 10) / 10;
+                const cVal = Math.round((item.carb || 0) * 10) / 10;
+                const pVal = Math.round((item.pro || 0) * 10) / 10;
+                const fVal = Math.round((item.fat || 0) * 10) / 10;
+                return `
+                    <div style="padding: 12px 0; border-bottom: 1px solid var(--card-border); display: flex; flex-direction: column; gap: 8px;">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+                            <div style="min-width: 0; flex: 1;">
+                                <div style="font-size: 14px; font-weight: 600; color: var(--text-main); line-height: 1.3; word-break: break-word;">
+                                    ${item.name}
+                                    ${dateShort ? `<span style="font-size: 11px; font-weight: 500; color: var(--text-muted); margin-left: 6px;">${dateShort}</span>` : ''}
+                                </div>
+                                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap;">
+                                    <span><strong style="color: #ff6b6b;">${calVal}</strong> kcal</span>
+                                    <span><b style="color: var(--carb-color);">碳</b> ${cVal}g</span>
+                                    <span><b style="color: var(--pro-color);">蛋</b> ${pVal}g</span>
+                                    <span><b style="color: var(--fat-color);">脂</b> ${fVal}g</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 8px;">
+                            <button type="button" onclick="copyHistoryLogToCart(${idx})" style="flex: 1; border: none; background: rgba(29, 209, 161, 0.14); color: var(--accent-primary); font-size: 12px; font-weight: 600; padding: 7px 10px; border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+                                <i class="fa-solid fa-plus"></i> 加入餐盤
+                            </button>
+                            <button type="button" onclick="restoreHistoryLogToCustom(${idx})" style="flex: 1; border: 1px solid var(--card-border); background: var(--bg-main); color: var(--text-main); font-size: 12px; font-weight: 600; padding: 7px 10px; border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+                                <i class="fa-solid fa-bookmark" style="color: #feca57;"></i> 存回自訂
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            list.innerHTML += `
+                <div style="margin-top: ${filteredFoods.length > 0 ? '18px' : '4px'}; padding-top: ${filteredFoods.length > 0 ? '14px' : '0'}; ${filteredFoods.length > 0 ? 'border-top: 1px dashed var(--card-border);' : ''}">
+                    <div style="font-size: 13px; font-weight: 700; color: var(--accent-primary); margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+                        <i class="fa-solid fa-clock-rotate-left"></i> 過去吃過的紀錄 (${window._historySearchResults.length})
+                    </div>
+                    ${historyHtml}
+                </div>
+            `;
+        } else if (filteredFoods.length === 0) {
+            list.innerHTML = `<div style="text-align: center; padding: 32px 12px; color: var(--text-muted); font-size: 13px;">找不到相關食物或過去飲食紀錄</div>`;
+        }
+    }
+
     // Setup Sortable
     if (dbSortable) {
         dbSortable.destroy();
@@ -2939,6 +3181,87 @@ function closeFoodDB() {
     selectedFoodDbIds.clear();
     document.getElementById('food-db-modal').classList.add('hidden');
 }
+
+window.copyHistoryLogToCart = function(idx) {
+    const item = window._historySearchResults && window._historySearchResults[idx];
+    if (!item) return;
+
+    const cloned = {
+        ...item,
+        id: Date.now() + Math.random(),
+        pv: 1,
+        time: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }),
+        date: window.currentAddingDate || getTodayDateStr(),
+        meal: currentAddingMeal
+    };
+    if (Array.isArray(item.subItems)) {
+        cloned.subItems = item.subItems.map(s => ({ ...s }));
+    }
+
+    currentCart.push(cloned);
+    updateCartUI();
+};
+
+window.restoreHistoryLogToCustom = function(idx) {
+    const item = window._historySearchResults && window._historySearchResults[idx];
+    if (!item) return;
+
+    let baseName = item.name.trim();
+    let factor = 1;
+    let unitSuffix = '';
+
+    if (item.name.includes('(')) {
+        const allMatches = [...item.name.matchAll(/\(([^)]+)\)/g)];
+        if (allMatches.length > 0) {
+            const desc = allMatches[allMatches.length - 1][1].trim();
+            const numMatch = desc.match(/^([\d.]+)\s*(.*)$/);
+            if (numMatch) {
+                const n = parseFloat(numMatch[1]);
+                const u = (numMatch[2] || '').trim();
+                if (!isNaN(n) && n > 0) {
+                    if (u.toLowerCase() === 'g' || u.toLowerCase() === 'ml') {
+                        unitSuffix = ` (${n}${u})`;
+                        factor = 1;
+                    } else {
+                        factor = n;
+                        unitSuffix = u && u !== '份' ? ` (1${u})` : '';
+                    }
+                }
+            }
+        }
+        baseName = item.name.split(' (')[0].trim();
+    }
+
+    const finalName = `${baseName}${unitSuffix}`.trim();
+    const unitCals = Math.round(((item.cal || 0) / factor) * 10) / 10;
+    const unitPro  = Math.round(((item.pro  || 0) / factor) * 10) / 10;
+    const unitCarb = Math.round(((item.carb || 0) / factor) * 10) / 10;
+    const unitFat  = Math.round(((item.fat  || 0) / factor) * 10) / 10;
+
+    const duplicate = customFoods.find(f => f.name === finalName && Math.abs((f.cals || 0) - unitCals) < 1);
+    if (duplicate) {
+        alert(`自訂食物中已經有「${finalName}」了！`);
+        return;
+    }
+
+    const newFood = {
+        id: 'cf_' + Date.now(),
+        categoryId: 'custom',
+        name: finalName,
+        cals: unitCals,
+        macros: { p: unitPro, c: unitCarb, f: unitFat },
+        icon: 'fluent-emoji-flat:memo'
+    };
+
+    customFoods.push(newFood);
+    foodDatabase.foods.unshift(newFood);
+    setAndSync('customFoods', JSON.stringify(customFoods));
+    if (typeof triggerAutoSync === 'function') triggerAutoSync();
+
+    const searchEl = document.getElementById('food-search-input');
+    renderDBContent(searchEl ? searchEl.value : '');
+    alert(`已將「${finalName}」(${unitCals} kcal) 存回自訂食物！`);
+};
 
 function selectFood(foodId) {
     editingLogItemId = null;

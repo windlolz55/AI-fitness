@@ -349,6 +349,16 @@ body {
     border-color: var(--accent-primary);
     color: #fff;
 }
+.rest-ctrl-btn.ringing {
+    background: #ff4757;
+    border-color: #ff4757;
+    color: #fff;
+    animation: restPulse 0.9s infinite alternate;
+}
+@keyframes restPulse {
+    from { opacity: 1; }
+    to { opacity: 0.72; }
+}
 
 /* Overview Sub-Tab Bar */
 .overview-jump-bar {

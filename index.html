@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="icon" type="image/png" href="icon-192.png">
     <title>Calicorie</title>
-    <link rel="stylesheet" href="style.css?v=3.178">
+    <link rel="stylesheet" href="style.css?v=3.180">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://code.iconify.design/3/3.1.0/iconify.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -43,7 +43,7 @@
         <div id="view-auth" class="view" style="display: none; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; padding: 24px;">
             <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
                 <img src="icon-192.png" alt="Calicorie Logo" style="width: 48px; height: 48px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
-                <h1 style="font-size: 24px; margin: 0; color: var(--text-main);">Calicorie <span style="font-size: 14px; color: var(--text-muted); opacity: 0.7;">v3.178</span></h1>
+                <h1 style="font-size: 24px; margin: 0; color: var(--text-main);">Calicorie <span style="font-size: 14px; color: var(--text-muted); opacity: 0.7;">v3.180</span></h1>
             </div>
             <p style="color: var(--text-muted); margin-top: 8px;">登入以同步您的專屬紀錄</p>
             
@@ -590,7 +590,7 @@
             </div>
 
             <div style="text-align: center; margin-top: 16px; margin-bottom: 32px;">
-                <p style="font-size: 12px; color: var(--text-muted); opacity: 0.6; font-family: monospace; padding: 8px;">Calicorie v3.178 (Cloud Sync + PWA)</p>
+                <p style="font-size: 12px; color: var(--text-muted); opacity: 0.6; font-family: monospace; padding: 8px;">Calicorie v3.180 (Cloud Sync + PWA)</p>
             </div>
         </div>
 
@@ -967,26 +967,45 @@
             </div>
         </div>
     </div>
-        <!-- Floating Rest Timer Bar -->
+        <!-- Floating Rest & Session Timer Bar -->
         <div id="rest-timer-bar" class="rest-timer-bar" style="display: none;">
             <div class="rest-timer-progress-track">
                 <div id="rest-timer-progress-fill" class="rest-timer-progress-fill"></div>
             </div>
+
+            <!-- Workout Session Timer Row (Start to End) -->
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--card-border);">
+                <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                    <span id="session-status-dot" style="width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); opacity: 0.4; flex-shrink: 0;"></span>
+                    <div style="min-width: 0;">
+                        <div style="display: flex; align-items: baseline; gap: 6px;">
+                            <span style="font-size: 12px; font-weight: 600; color: var(--text-muted);">本次運動</span>
+                            <span id="session-timer-display" style="font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-main);">00:00</span>
+                        </div>
+                        <div id="session-start-info" style="font-size: 11px; color: var(--text-muted); display: none;"></div>
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                    <button type="button" id="btn-session-toggle" onclick="toggleWorkoutSessionTimer()" style="border: 1px solid rgba(29, 209, 161, 0.4); background: rgba(29, 209, 161, 0.12); color: var(--accent-primary); font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap;">
+                        開始運動
+                    </button>
+                    <button type="button" class="btn-icon" onclick="closeRestTimerBar()" style="width: 28px; height: 28px; border: none; background: var(--bg-main); color: var(--text-muted); font-size: 13px;" title="收合計時器"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+
+            <!-- Set Rest Countdown Row -->
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
                 <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
                     <i class="fa-solid fa-stopwatch" style="color: var(--accent-primary); font-size: 16px;"></i>
                     <span id="rest-timer-label" style="font-size: 13px; font-weight: 600; color: var(--text-main);">組間休息計時</span>
                 </div>
-                <div style="display: flex; align-items: center; gap: 6px;">
-                    <span id="rest-timer-display" style="font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text-main); letter-spacing: 0.5px;">01:30</span>
-                    <button type="button" class="btn-icon" onclick="closeRestTimerBar()" style="width: 28px; height: 28px; border: none; background: var(--bg-main); color: var(--text-muted); font-size: 13px;" title="關閉計時器"><i class="fa-solid fa-xmark"></i></button>
-                </div>
+                <span id="rest-timer-display" style="font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text-main); letter-spacing: 0.5px;">01:30</span>
             </div>
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 10px;">
-                <button type="button" class="rest-preset-btn" data-sec="60" onclick="startRestTimer(60)">60s</button>
-                <button type="button" class="rest-preset-btn" data-sec="90" onclick="startRestTimer(90)">90s</button>
-                <button type="button" class="rest-preset-btn" data-sec="120" onclick="startRestTimer(120)">2分</button>
-                <button type="button" class="rest-preset-btn" data-sec="180" onclick="startRestTimer(180)">3分</button>
+                <button type="button" class="rest-preset-btn" data-sec="60" onclick="selectRestTimerPreset(60)">60s</button>
+                <button type="button" class="rest-preset-btn" data-sec="90" onclick="selectRestTimerPreset(90)">90s</button>
+                <button type="button" class="rest-preset-btn" data-sec="120" onclick="selectRestTimerPreset(120)">2分</button>
+                <button type="button" class="rest-preset-btn" data-sec="180" onclick="selectRestTimerPreset(180)">3分</button>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
                 <button type="button" class="rest-ctrl-btn" onclick="adjustRestTimer(-15)">-15s</button>
@@ -1316,12 +1335,12 @@
         </div>
     </div>
 
-    <script src="exercise_db.js?v=3.178"></script>
-    <script src="food_db.js?v=3.178"></script>
-    <script src="templates.js?v=3.178"></script>
-    <script src="routine.js?v=3.178"></script>
-    <script src="app.js?v=3.178"></script>
-    <script src="scanner_live.js?v=3.178"></script>
+    <script src="exercise_db.js?v=3.180"></script>
+    <script src="food_db.js?v=3.180"></script>
+    <script src="templates.js?v=3.180"></script>
+    <script src="routine.js?v=3.180"></script>
+    <script src="app.js?v=3.180"></script>
+    <script src="scanner_live.js?v=3.180"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
