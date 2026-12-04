@@ -5035,6 +5035,9 @@ function renderOverview() {
 
     const muscleRangeEl = document.getElementById('overview-muscle-date-range');
     if (muscleRangeEl) muscleRangeEl.innerText = rangeText;
+
+    const summaryRangeEl = document.getElementById('overview-summary-date-range');
+    if (summaryRangeEl) summaryRangeEl.innerText = rangeText;
     
     const labels = ['一', '二', '三', '四', '五', '六', '日'];
     const subLabels = [];
@@ -5524,16 +5527,23 @@ function renderWeeklyMuscleSets(startOfWeek) {
     container.innerHTML = `${rowsHtml}${untrainedHtml}`;
 }
 
-window.scrollToOverviewSection = function(sectionId, btnEl) {
-    const target = document.getElementById(sectionId);
-    if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+window.switchOverviewTab = function(tabId, btnEl) {
+    ['charts', 'muscles', 'summary'].forEach(id => {
+        const panel = document.getElementById(`overview-tab-${id}`);
+        if (panel) panel.style.display = (id === tabId) ? 'block' : 'none';
+    });
     const bar = document.getElementById('overview-jump-bar');
-    if (bar && btnEl) {
-        bar.querySelectorAll('.overview-jump-btn').forEach(b => b.classList.remove('active'));
-        btnEl.classList.add('active');
-        btnEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    if (bar) {
+        bar.querySelectorAll('.overview-jump-btn').forEach(b => {
+            b.classList.toggle('active', btnEl ? b === btnEl : b.getAttribute('data-tab') === tabId);
+        });
+    }
+    if (tabId === 'charts') {
+        requestAnimationFrame(() => {
+            if (overviewWeightChartInstance) overviewWeightChartInstance.resize();
+            if (overviewCalorieChartInstance) overviewCalorieChartInstance.resize();
+            if (overviewBurnedChartInstance) overviewBurnedChartInstance.resize();
+        });
     }
 };
 

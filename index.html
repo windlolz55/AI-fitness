@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="icon" type="image/png" href="icon-192.png">
     <title>Calicorie</title>
-    <link rel="stylesheet" href="style.css?v=3.176">
+    <link rel="stylesheet" href="style.css?v=3.177">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://code.iconify.design/3/3.1.0/iconify.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -43,7 +43,7 @@
         <div id="view-auth" class="view" style="display: none; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; padding: 24px;">
             <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
                 <img src="icon-192.png" alt="Calicorie Logo" style="width: 48px; height: 48px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
-                <h1 style="font-size: 24px; margin: 0; color: var(--text-main);">Calicorie <span style="font-size: 14px; color: var(--text-muted); opacity: 0.7;">v3.176</span></h1>
+                <h1 style="font-size: 24px; margin: 0; color: var(--text-main);">Calicorie <span style="font-size: 14px; color: var(--text-muted); opacity: 0.7;">v3.177</span></h1>
             </div>
             <p style="color: var(--text-muted); margin-top: 8px;">登入以同步您的專屬紀錄</p>
             
@@ -369,86 +369,96 @@
                 <div style="display: flex; gap: 4px; align-items: center;"><button class="btn-icon" style="color: var(--text-muted); font-size: 16px; border: none; background: transparent; cursor: pointer; padding: 8px;" onclick="const icon = this.querySelector('i'); icon.classList.add('fa-spin'); setTimeout(() => window.location.reload(true), 300);"><i class="fa-solid fa-rotate-right"></i></button></div>
             </header>
 
-            <!-- Quick Jump Navigation Bar -->
+            <!-- Stats Sub-Tabs -->
             <div id="overview-jump-bar" class="overview-jump-bar">
-                <button type="button" class="overview-jump-btn active" onclick="scrollToOverviewSection('overview-section-weight', this)">體重</button>
-                <button type="button" class="overview-jump-btn" onclick="scrollToOverviewSection('overview-section-calorie', this)">卡路里</button>
-                <button type="button" class="overview-jump-btn" onclick="scrollToOverviewSection('overview-section-burned', this)">運動消耗</button>
-                <button type="button" class="overview-jump-btn" onclick="scrollToOverviewSection('overview-section-muscles', this)">肌群組數</button>
-                <button type="button" class="overview-jump-btn" onclick="scrollToOverviewSection('overview-section-summary', this)">週達標摘要</button>
+                <button type="button" class="overview-jump-btn active" data-tab="charts" onclick="switchOverviewTab('charts', this)">趨勢圖表</button>
+                <button type="button" class="overview-jump-btn" data-tab="muscles" onclick="switchOverviewTab('muscles', this)">肌群組數</button>
+                <button type="button" class="overview-jump-btn" data-tab="summary" onclick="switchOverviewTab('summary', this)">週達標摘要</button>
             </div>
 
-            <div id="overview-section-weight" class="card overview-section" style="margin-bottom: 16px; padding: 20px;">
-                <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px;">
-                    <h3 style="font-size: 16px;">體重</h3>
-                    <div style="font-size: 12px; color: var(--text-muted);"><span id="overview-current-weight" style="font-size: 16px; font-weight: bold; color: var(--text-main);">-- kg</span> <span style="opacity: 0.6;">/ 目前體重</span></div>
+            <!-- Tab 1: 體重、卡路里、運動消耗 -->
+            <div id="overview-tab-charts" class="overview-tab-panel">
+                <div id="overview-section-weight" class="card" style="margin-bottom: 16px; padding: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px;">
+                        <h3 style="font-size: 16px;">體重</h3>
+                        <div style="font-size: 12px; color: var(--text-muted);"><span id="overview-current-weight" style="font-size: 16px; font-weight: bold; color: var(--text-main);">-- kg</span> <span style="opacity: 0.6;">/ 目前體重</span></div>
+                    </div>
+                    
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; color: var(--text-muted); font-size: 13px;">
+                        <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                        <span id="overview-weight-date-range" style="font-weight: bold;">--</span>
+                        <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                    
+                    <div style="position: relative; height: 180px; width: 100%;">
+                        <canvas id="overviewWeightChart"></canvas>
+                    </div>
+                </div>
+
+                <div id="overview-section-calorie" class="card" style="margin-bottom: 16px; padding: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px;">
+                        <h3 style="font-size: 16px;">卡路里</h3>
+                        <div style="font-size: 12px; color: var(--text-muted);"><span id="overview-avg-cal" style="font-size: 16px; font-weight: bold; color: var(--text-main);">-- kcal</span> <span style="opacity: 0.6;">/ 每日平均</span></div>
+                    </div>
+                    
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; color: var(--text-muted); font-size: 13px;">
+                        <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                        <span id="overview-cal-date-range" style="font-weight: bold;">--</span>
+                        <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                    
+                    <div style="position: relative; height: 180px; width: 100%;">
+                        <canvas id="overviewCalorieChart"></canvas>
+                    </div>
                 </div>
                 
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; color: var(--text-muted); font-size: 13px;">
-                    <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(-1)"><i class="fa-solid fa-chevron-left"></i></button>
-                    <span id="overview-weight-date-range" style="font-weight: bold;">--</span>
-                    <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(1)"><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
-                
-                <div style="position: relative; height: 180px; width: 100%;">
-                    <canvas id="overviewWeightChart"></canvas>
+                <!-- Burned Chart -->
+                <div id="overview-section-burned" class="card" style="margin-bottom: 16px; padding: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px;">
+                        <h3 style="font-size: 16px;">運動消耗</h3>
+                        <div style="font-size: 12px; color: var(--text-muted);"><span id="overview-avg-burned" style="font-size: 16px; font-weight: bold; color: var(--text-main);">-- kcal</span> <span style="opacity: 0.6;">/ 每日平均</span></div>
+                    </div>
+                    
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; color: var(--text-muted); font-size: 13px;">
+                        <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                        <span id="overview-burned-date-range" style="font-weight: bold;">--</span>
+                        <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                    
+                    <div style="position: relative; height: 180px; width: 100%;">
+                        <canvas id="overviewBurnedChart"></canvas>
+                    </div>
                 </div>
             </div>
 
-            <div id="overview-section-calorie" class="card overview-section" style="margin-bottom: 16px; padding: 20px;">
-                <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px;">
-                    <h3 style="font-size: 16px;">卡路里</h3>
-                    <div style="font-size: 12px; color: var(--text-muted);"><span id="overview-avg-cal" style="font-size: 16px; font-weight: bold; color: var(--text-main);">-- kcal</span> <span style="opacity: 0.6;">/ 每日平均</span></div>
-                </div>
-                
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; color: var(--text-muted); font-size: 13px;">
-                    <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(-1)"><i class="fa-solid fa-chevron-left"></i></button>
-                    <span id="overview-cal-date-range" style="font-weight: bold;">--</span>
-                    <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(1)"><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
-                
-                <div style="position: relative; height: 180px; width: 100%;">
-                    <canvas id="overviewCalorieChart"></canvas>
-                </div>
-            </div>
-            
-            <!-- Burned Chart -->
-            <div id="overview-section-burned" class="card overview-section" style="margin-bottom: 16px; padding: 20px;">
-                <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px;">
-                    <h3 style="font-size: 16px;">運動消耗</h3>
-                    <div style="font-size: 12px; color: var(--text-muted);"><span id="overview-avg-burned" style="font-size: 16px; font-weight: bold; color: var(--text-main);">-- kcal</span> <span style="opacity: 0.6;">/ 每日平均</span></div>
-                </div>
-                
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; color: var(--text-muted); font-size: 13px;">
-                    <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(-1)"><i class="fa-solid fa-chevron-left"></i></button>
-                    <span id="overview-burned-date-range" style="font-weight: bold;">--</span>
-                    <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(1)"><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
-                
-                <div style="position: relative; height: 180px; width: 100%;">
-                    <canvas id="overviewBurnedChart"></canvas>
+            <!-- Tab 2: Weekly Muscle Group Sets -->
+            <div id="overview-tab-muscles" class="overview-tab-panel" style="display: none;">
+                <div id="overview-section-muscles" class="card" style="margin-bottom: 16px; padding: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px;">
+                        <h3 style="font-size: 16px; margin: 0;">本週肌群組數</h3>
+                        <div style="font-size: 12px; color: var(--text-muted);"><span id="overview-total-sets" style="font-size: 16px; font-weight: bold; color: var(--accent-primary);">0 組</span> <span style="opacity: 0.6;">/ 已完成</span></div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; color: var(--text-muted); font-size: 13px;">
+                        <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                        <span id="overview-muscle-date-range" style="font-weight: bold;">--</span>
+                        <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+
+                    <div id="overview-muscle-sets-content"></div>
                 </div>
             </div>
 
-            <!-- Weekly Muscle Group Sets -->
-            <div id="overview-section-muscles" class="card overview-section" style="margin-bottom: 16px; padding: 20px;">
-                <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px;">
-                    <h3 style="font-size: 16px; margin: 0;">本週肌群組數</h3>
-                    <div style="font-size: 12px; color: var(--text-muted);"><span id="overview-total-sets" style="font-size: 16px; font-weight: bold; color: var(--accent-primary);">0 組</span> <span style="opacity: 0.6;">/ 已完成</span></div>
+            <!-- Tab 3: Weekly Nutrition Summary -->
+            <div id="overview-tab-summary" class="overview-tab-panel" style="display: none;">
+                <div id="overview-section-summary" class="card" style="margin-bottom: 16px; padding: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; color: var(--text-muted); font-size: 13px;">
+                        <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                        <span id="overview-summary-date-range" style="font-weight: bold;">--</span>
+                        <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                    <div id="overview-weekly-summary"></div>
                 </div>
-
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; color: var(--text-muted); font-size: 13px;">
-                    <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(-1)"><i class="fa-solid fa-chevron-left"></i></button>
-                    <span id="overview-muscle-date-range" style="font-weight: bold;">--</span>
-                    <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(1)"><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
-
-                <div id="overview-muscle-sets-content"></div>
-            </div>
-
-            <!-- Weekly Nutrition Summary -->
-            <div id="overview-section-summary" class="card overview-section" style="margin-bottom: 16px; padding: 20px;">
-                <div id="overview-weekly-summary"></div>
             </div>
         </div>
 
@@ -579,7 +589,7 @@
             </div>
 
             <div style="text-align: center; margin-top: 16px; margin-bottom: 32px;">
-                <p style="font-size: 12px; color: var(--text-muted); opacity: 0.6; font-family: monospace; padding: 8px;">Calicorie v3.176 (Cloud Sync + PWA)</p>
+                <p style="font-size: 12px; color: var(--text-muted); opacity: 0.6; font-family: monospace; padding: 8px;">Calicorie v3.177 (Cloud Sync + PWA)</p>
             </div>
         </div>
 
@@ -1276,12 +1286,12 @@
         </div>
     </div>
 
-    <script src="exercise_db.js?v=3.176"></script>
-    <script src="food_db.js?v=3.176"></script>
-    <script src="templates.js?v=3.176"></script>
-    <script src="routine.js?v=3.176"></script>
-    <script src="app.js?v=3.176"></script>
-    <script src="scanner_live.js?v=3.176"></script>
+    <script src="exercise_db.js?v=3.177"></script>
+    <script src="food_db.js?v=3.177"></script>
+    <script src="templates.js?v=3.177"></script>
+    <script src="routine.js?v=3.177"></script>
+    <script src="app.js?v=3.177"></script>
+    <script src="scanner_live.js?v=3.177"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
