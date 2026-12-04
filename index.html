@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="icon" type="image/png" href="icon-192.png">
     <title>Calicorie</title>
-    <link rel="stylesheet" href="style.css?v=3.174">
+    <link rel="stylesheet" href="style.css?v=3.176">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://code.iconify.design/3/3.1.0/iconify.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -43,7 +43,7 @@
         <div id="view-auth" class="view" style="display: none; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; padding: 24px;">
             <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
                 <img src="icon-192.png" alt="Calicorie Logo" style="width: 48px; height: 48px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
-                <h1 style="font-size: 24px; margin: 0; color: var(--text-main);">Calicorie <span style="font-size: 14px; color: var(--text-muted); opacity: 0.7;">v3.174</span></h1>
+                <h1 style="font-size: 24px; margin: 0; color: var(--text-main);">Calicorie <span style="font-size: 14px; color: var(--text-muted); opacity: 0.7;">v3.176</span></h1>
             </div>
             <p style="color: var(--text-muted); margin-top: 8px;">登入以同步您的專屬紀錄</p>
             
@@ -359,17 +359,26 @@
             </div>
         </div>
 
-        <!-- Overview View -->
+        <!-- Overview / Stats View -->
         <div id="view-overview" class="view">
-            <header style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-start;">
+            <header style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-start;">
                 <div>
-                    <h2 id="overview-greeting" style="font-size: 24px; font-weight: 700; color: var(--text-main); margin: 0;">總覽</h2>
+                    <h2 id="overview-greeting" style="font-size: 24px; font-weight: 700; color: var(--text-main); margin: 0;">數據統計</h2>
                     <p style="color: var(--text-muted); font-size: 12px; margin-top: 4px;">取得您的飲食與運動分析</p>
                 </div>
                 <div style="display: flex; gap: 4px; align-items: center;"><button class="btn-icon" style="color: var(--text-muted); font-size: 16px; border: none; background: transparent; cursor: pointer; padding: 8px;" onclick="const icon = this.querySelector('i'); icon.classList.add('fa-spin'); setTimeout(() => window.location.reload(true), 300);"><i class="fa-solid fa-rotate-right"></i></button></div>
             </header>
 
-            <div class="card" style="margin-bottom: 16px; padding: 20px;">
+            <!-- Quick Jump Navigation Bar -->
+            <div id="overview-jump-bar" class="overview-jump-bar">
+                <button type="button" class="overview-jump-btn active" onclick="scrollToOverviewSection('overview-section-weight', this)">體重</button>
+                <button type="button" class="overview-jump-btn" onclick="scrollToOverviewSection('overview-section-calorie', this)">卡路里</button>
+                <button type="button" class="overview-jump-btn" onclick="scrollToOverviewSection('overview-section-burned', this)">運動消耗</button>
+                <button type="button" class="overview-jump-btn" onclick="scrollToOverviewSection('overview-section-muscles', this)">肌群組數</button>
+                <button type="button" class="overview-jump-btn" onclick="scrollToOverviewSection('overview-section-summary', this)">週達標摘要</button>
+            </div>
+
+            <div id="overview-section-weight" class="card overview-section" style="margin-bottom: 16px; padding: 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px;">
                     <h3 style="font-size: 16px;">體重</h3>
                     <div style="font-size: 12px; color: var(--text-muted);"><span id="overview-current-weight" style="font-size: 16px; font-weight: bold; color: var(--text-main);">-- kg</span> <span style="opacity: 0.6;">/ 目前體重</span></div>
@@ -386,7 +395,7 @@
                 </div>
             </div>
 
-            <div class="card" style="margin-bottom: 16px; padding: 20px;">
+            <div id="overview-section-calorie" class="card overview-section" style="margin-bottom: 16px; padding: 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px;">
                     <h3 style="font-size: 16px;">卡路里</h3>
                     <div style="font-size: 12px; color: var(--text-muted);"><span id="overview-avg-cal" style="font-size: 16px; font-weight: bold; color: var(--text-main);">-- kcal</span> <span style="opacity: 0.6;">/ 每日平均</span></div>
@@ -404,7 +413,7 @@
             </div>
             
             <!-- Burned Chart -->
-            <div class="card" style="margin-bottom: 16px; padding: 20px;">
+            <div id="overview-section-burned" class="card overview-section" style="margin-bottom: 16px; padding: 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px;">
                     <h3 style="font-size: 16px;">運動消耗</h3>
                     <div style="font-size: 12px; color: var(--text-muted);"><span id="overview-avg-burned" style="font-size: 16px; font-weight: bold; color: var(--text-main);">-- kcal</span> <span style="opacity: 0.6;">/ 每日平均</span></div>
@@ -421,8 +430,24 @@
                 </div>
             </div>
 
+            <!-- Weekly Muscle Group Sets -->
+            <div id="overview-section-muscles" class="card overview-section" style="margin-bottom: 16px; padding: 20px;">
+                <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px;">
+                    <h3 style="font-size: 16px; margin: 0;">本週肌群組數</h3>
+                    <div style="font-size: 12px; color: var(--text-muted);"><span id="overview-total-sets" style="font-size: 16px; font-weight: bold; color: var(--accent-primary);">0 組</span> <span style="opacity: 0.6;">/ 已完成</span></div>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; color: var(--text-muted); font-size: 13px;">
+                    <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                    <span id="overview-muscle-date-range" style="font-weight: bold;">--</span>
+                    <button class="btn-icon" style="background: var(--bg-main); width: 28px; height: 28px; border-radius: 50%; border: none; color: var(--text-main);" onclick="overviewChangeWeek(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+
+                <div id="overview-muscle-sets-content"></div>
+            </div>
+
             <!-- Weekly Nutrition Summary -->
-            <div class="card" style="margin-bottom: 16px; padding: 20px;">
+            <div id="overview-section-summary" class="card overview-section" style="margin-bottom: 16px; padding: 20px;">
                 <div id="overview-weekly-summary"></div>
             </div>
         </div>
@@ -554,7 +579,7 @@
             </div>
 
             <div style="text-align: center; margin-top: 16px; margin-bottom: 32px;">
-                <p style="font-size: 12px; color: var(--text-muted); opacity: 0.6; font-family: monospace; padding: 8px;">Calicorie v3.174 (Cloud Sync + PWA)</p>
+                <p style="font-size: 12px; color: var(--text-muted); opacity: 0.6; font-family: monospace; padding: 8px;">Calicorie v3.176 (Cloud Sync + PWA)</p>
             </div>
         </div>
 
@@ -947,7 +972,7 @@
             </a>
             <a href="#" class="nav-item" data-target="view-overview">
                 <i class="fa-solid fa-chart-line"></i>
-                <span>概覽</span>
+                <span>數據統計</span>
             </a>
             <a href="#" class="nav-item" data-target="view-profile">
                 <i class="fa-solid fa-user"></i>
@@ -956,7 +981,7 @@
         </nav>
 
         <!-- Info Modal -->
-        <div id="info-modal" class="modal-overlay hidden" style="background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; box-sizing: border-box;" onclick="if(event.target === this) closeInfoModal()">
+        <div id="info-modal" class="modal-overlay hidden" style="background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 1300; padding: 20px; box-sizing: border-box;" onclick="if(event.target === this) closeInfoModal()">
             <div class="card" style="width: 100%; max-width: 380px; max-height: 78vh; padding: 20px; position: relative; display: flex; flex-direction: column; overflow: hidden;">
                 <button class="btn-icon" onclick="closeInfoModal()" style="position: absolute; top: 14px; right: 14px; border:none; background: var(--bg-main); width: 30px; height: 30px; z-index: 5;"><i class="fa-solid fa-xmark"></i></button>
                 <h3 id="info-modal-title" style="margin-bottom: 12px; padding-right: 32px; font-size: 18px; color: var(--text-main); flex-shrink: 0;">--</h3>
@@ -1105,11 +1130,14 @@
 
     <!-- Workout Edit Modal -->
     </div><!-- End Main App Wrapper --><div id="workout-setup-modal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 20px;" onclick="if(event.target === this) closeWorkoutModal()">
-        <div style="background: var(--bg-main); width: 100%; max-width: 400px; border-radius: 24px; padding: 24px; position: relative;">
+        <div style="background: var(--bg-main); width: 100%; max-width: 400px; max-height: 86vh; overflow-y: auto; border-radius: 24px; padding: 24px; position: relative;">
             <button class="btn-icon" style="position: absolute; top: 16px; right: 16px; font-size: 20px;" onclick="closeWorkoutModal()"><i class="fa-solid fa-xmark"></i></button>
-            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px;">
-                <h2 id="workout-modal-title" style="margin: 0;">記錄動作</h2>
-                <button id="btn-delete-workout" class="btn-icon" style="font-size: 16px; color: #ff4757; background: rgba(255, 71, 87, 0.1); width: 32px; height: 32px; display: none;"><i class="fa-solid fa-trash"></i></button>
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding-right: 36px; flex-wrap: wrap;">
+                <h2 id="workout-modal-title" style="margin: 0; font-size: 20px;">記錄動作</h2>
+                <button type="button" id="btn-toggle-workout-guide" onclick="toggleWorkoutGuidePanel()" style="display: none; border: 1px solid rgba(29, 209, 161, 0.35); background: rgba(29, 209, 161, 0.1); color: var(--accent-primary); font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 10px; cursor: pointer; align-items: center; gap: 5px; white-space: nowrap;">
+                    <i class="fa-solid fa-book-open"></i> 動作要領
+                </button>
+                <button id="btn-delete-workout" class="btn-icon" style="font-size: 15px; color: #ff4757; background: rgba(255, 71, 87, 0.1); width: 30px; height: 30px; display: none;"><i class="fa-solid fa-trash"></i></button>
             </div>
             
             <!-- For custom exercises -->
@@ -1124,7 +1152,10 @@
                 </select>
             </div>
 
-            <p id="workout-modal-last-record" style="font-size: 13px; color: var(--accent-secondary); margin-bottom: 16px; display: none;">上次紀錄: 18kg, 6組, 12下</p>
+            <p id="workout-modal-last-record" style="font-size: 13px; color: var(--accent-secondary); margin-bottom: 14px; display: none;">上次紀錄: 18kg, 6組, 12下</p>
+
+            <!-- Expandable Exercise Guide (Muscles & Instructions) -->
+            <div id="workout-guide-panel" style="display: none; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 14px; padding: 14px; margin-bottom: 16px; font-size: 13px; line-height: 1.55;"></div>
             
             <input type="hidden" id="workout-index-val">
             <input type="hidden" id="workout-name-val">
@@ -1245,12 +1276,12 @@
         </div>
     </div>
 
-    <script src="exercise_db.js?v=3.174"></script>
-    <script src="food_db.js?v=3.174"></script>
-    <script src="templates.js?v=3.174"></script>
-    <script src="routine.js?v=3.174"></script>
-    <script src="app.js?v=3.174"></script>
-    <script src="scanner_live.js?v=3.174"></script>
+    <script src="exercise_db.js?v=3.176"></script>
+    <script src="food_db.js?v=3.176"></script>
+    <script src="templates.js?v=3.176"></script>
+    <script src="routine.js?v=3.176"></script>
+    <script src="app.js?v=3.176"></script>
+    <script src="scanner_live.js?v=3.176"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {

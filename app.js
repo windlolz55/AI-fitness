@@ -1423,6 +1423,62 @@ function toggleWorkoutCheck(name) {
     }
 }
 
+function buildExerciseGuideHTML(info) {
+    if (!info) return '';
+    const secStr = (info.secondaryMuscles && info.secondaryMuscles.length > 0)
+        ? info.secondaryMuscles.join('、')
+        : '無';
+    const stepsHTML = (info.instructions || []).map((step, i) => `
+        <div style="display: flex; gap: 8px; margin-bottom: 6px; align-items: flex-start;">
+            <span style="flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; background: rgba(29, 209, 161, 0.15); color: var(--accent-primary); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-top: 2px;">${i + 1}</span>
+            <span style="color: var(--text-main); font-size: 13px; line-height: 1.5;">${step}</span>
+        </div>
+    `).join('');
+
+    return `
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+            ${info.enName ? `<div style="font-size: 12px; color: var(--text-muted); margin-top: -2px;">${info.enName}${info.equipment ? ` ・ ${info.equipment}` : ''}</div>` : ''}
+            <div style="display: grid; grid-template-columns: 1fr; gap: 6px; padding: 10px 12px; background: var(--bg-main); border-radius: 10px; border: 1px solid var(--card-border);">
+                <div style="font-size: 13px;">
+                    <span style="color: var(--text-muted);">主要肌群：</span>
+                    <strong style="color: var(--accent-primary);">${info.target || '—'}</strong>
+                </div>
+                <div style="font-size: 13px;">
+                    <span style="color: var(--text-muted);">協同肌群：</span>
+                    <span style="color: var(--text-main);">${secStr}</span>
+                </div>
+            </div>
+            <div style="margin-top: 2px;">
+                <div style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">動作要領</div>
+                ${stepsHTML}
+            </div>
+        </div>
+    `;
+}
+
+window.toggleWorkoutGuidePanel = function() {
+    const panel = document.getElementById('workout-guide-panel');
+    const btn = document.getElementById('btn-toggle-workout-guide');
+    if (!panel) return;
+    const isOpening = panel.style.display === 'none';
+    panel.style.display = isOpening ? 'block' : 'none';
+    if (btn) {
+        btn.style.background = isOpening ? 'var(--accent-primary)' : 'rgba(29, 209, 161, 0.1)';
+        btn.style.color = isOpening ? '#fff' : 'var(--accent-primary)';
+    }
+};
+
+window.showExerciseGuide = function(name) {
+    const info = typeof getExerciseInfo === 'function' ? getExerciseInfo(name) : null;
+    if (!info) return;
+    const title = document.getElementById('info-modal-title');
+    const content = document.getElementById('info-modal-content');
+    if (!title || !content) return;
+    title.innerHTML = `<i class="fa-solid fa-dumbbell" style="color: var(--accent-primary); margin-right: 8px;"></i>${info.name}`;
+    content.innerHTML = buildExerciseGuideHTML(info);
+    document.getElementById('info-modal').classList.remove('hidden');
+};
+
 function openWorkoutModal(name) {
     document.getElementById('workout-index-val').value = 0; // dummy value
     document.getElementById('workout-name-val').value = name;
@@ -1484,6 +1540,22 @@ function openWorkoutModal(name) {
     
     const btnSave = document.getElementById('btn-save-workout');
     btnSave.innerText = '儲存';
+
+    const guideBtn = document.getElementById('btn-toggle-workout-guide');
+    const guidePanel = document.getElementById('workout-guide-panel');
+    const exInfo = typeof getExerciseInfo === 'function' ? getExerciseInfo(name) : null;
+    if (guideBtn && guidePanel) {
+        guidePanel.style.display = 'none';
+        guideBtn.style.background = 'rgba(29, 209, 161, 0.1)';
+        guideBtn.style.color = 'var(--accent-primary)';
+        if (exInfo) {
+            guideBtn.style.display = 'inline-flex';
+            guidePanel.innerHTML = buildExerciseGuideHTML(exInfo);
+        } else {
+            guideBtn.style.display = 'none';
+            guidePanel.innerHTML = '';
+        }
+    }
     
     document.getElementById('workout-setup-modal').style.display = 'flex';
 }
@@ -1566,6 +1638,10 @@ function openAddExerciseModal() {
     document.getElementById('workout-modal-last-record').style.display = 'none';
     document.getElementById('btn-delete-workout').style.display = 'none';
     document.getElementById('btn-save-workout').innerText = '完成打卡';
+    const guideBtn = document.getElementById('btn-toggle-workout-guide');
+    const guidePanel = document.getElementById('workout-guide-panel');
+    if (guideBtn) guideBtn.style.display = 'none';
+    if (guidePanel) guidePanel.style.display = 'none';
     
     document.getElementById('workout-setup-modal').style.display = 'flex';
 }
@@ -2213,7 +2289,7 @@ function confirmScanResults() {
 function updateDashboard() {
     const greeting = document.getElementById('overview-greeting');
     if (greeting) {
-        greeting.innerText = userProfile.nickname ? `${userProfile.nickname} 的總覽` : '總覽';
+        greeting.innerText = userProfile.nickname ? `${userProfile.nickname} 的數據統計` : '數據統計';
     }
     // Calculate today's totals
     let todayEaten = 0, todayPro = 0, todayCarb = 0, todayFat = 0;
@@ -4956,6 +5032,9 @@ function renderOverview() {
     
     const burnedRangeEl = document.getElementById('overview-burned-date-range');
     if (burnedRangeEl) burnedRangeEl.innerText = rangeText;
+
+    const muscleRangeEl = document.getElementById('overview-muscle-date-range');
+    if (muscleRangeEl) muscleRangeEl.innerText = rangeText;
     
     const labels = ['一', '二', '三', '四', '五', '六', '日'];
     const subLabels = [];
@@ -5341,7 +5420,122 @@ function renderOverview() {
             ${rows}
         `;
     }
+
+    renderWeeklyMuscleSets(startOfWeek);
 }
+
+function renderWeeklyMuscleSets(startOfWeek) {
+    const container = document.getElementById('overview-muscle-sets-content');
+    const totalEl = document.getElementById('overview-total-sets');
+    if (!container) return;
+
+    // 肌群每週建議基準（用於進度條比例參考：大肌群 12 組、小肌群/輔助 8 組）
+    const MUSCLE_META = {
+        '胸部':       { target: 12, color: '#ff6b6b', group: 'major' },
+        '背部':       { target: 12, color: '#38bdf8', group: 'major' },
+        '臀腿':       { target: 12, color: '#f59e0b', group: 'major' },
+        '肩部':       { target: 10, color: '#a78bfa', group: 'minor' },
+        '肱二頭肌':   { target: 8,  color: '#1dd1a1', group: 'minor' },
+        '肱三頭肌':   { target: 8,  color: '#fb923c', group: 'minor' },
+        '腰腹':       { target: 8,  color: '#facc15', group: 'aux' },
+        '徒手與核心': { target: 8,  color: '#2dd4bf', group: 'aux' },
+        '肩袖':       { target: 6,  color: '#818cf8', group: 'aux' },
+        '前臂':       { target: 6,  color: '#f472b6', group: 'aux' },
+        '小腿':       { target: 6,  color: '#60a5fa', group: 'aux' },
+        '居家有氧':   { target: 8,  color: '#fb7185', group: 'cardio' },
+        '其他':       { target: 8,  color: '#94a3b8', group: 'aux' }
+    };
+
+    const muscleMap = {}; // { cat: { sets: number, exercises: { name: sets } } }
+    let totalSets = 0;
+
+    for (let i = 0; i < 7; i++) {
+        const d = new Date(startOfWeek);
+        d.setDate(startOfWeek.getDate() + i);
+        const dStr = d.toLocaleDateString('en-CA');
+        const entry = dailyData[dStr];
+        if (!entry || !Array.isArray(entry.workouts)) continue;
+
+        entry.workouts.forEach(ex => {
+            if (!isWorkoutCompleted(ex)) return;
+            if (ex.type === 'cardio') return;
+            const sets = parseInt(ex.sets) || 0;
+            if (sets <= 0) return;
+
+            const cat = (typeof getExerciseCategory === 'function' ? getExerciseCategory(ex.name) : '') || '其他';
+            if (cat === '器材有氧') return;
+
+            if (!muscleMap[cat]) muscleMap[cat] = { sets: 0, exercises: {} };
+            muscleMap[cat].sets += sets;
+            muscleMap[cat].exercises[ex.name] = (muscleMap[cat].exercises[ex.name] || 0) + sets;
+            totalSets += sets;
+        });
+    }
+
+    if (totalEl) totalEl.innerText = `${totalSets} 組`;
+
+    const sorted = Object.entries(muscleMap).sort((a, b) => b[1].sets - a[1].sets);
+
+    if (sorted.length === 0) {
+        container.innerHTML = `
+            <div style="text-align: center; padding: 24px 12px; color: var(--text-muted); font-size: 13px;">
+                本週尚未完成任何重訓 / 核心組數紀錄
+            </div>
+        `;
+        return;
+    }
+
+    const majorMuscles = ['胸部', '背部', '臀腿', '肩部', '肱二頭肌', '肱三頭肌'];
+    const untrainedMajors = majorMuscles.filter(m => !muscleMap[m]);
+
+    const rowsHtml = sorted.map(([cat, data]) => {
+        const meta = MUSCLE_META[cat] || MUSCLE_META['其他'];
+        const pct = Math.min(100, Math.round((data.sets / meta.target) * 100));
+        const reached = data.sets >= meta.target;
+        const exSummary = Object.entries(data.exercises)
+            .sort((a, b) => b[1] - a[1])
+            .map(([n, s]) => `${n} ${s}組`)
+            .join('、');
+
+        return `
+            <div style="padding: 10px 0; border-top: 1px solid var(--card-border);">
+                <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; gap: 8px;">
+                    <span style="font-size: 14px; font-weight: 600; color: var(--text-main);">${cat}</span>
+                    <span style="font-size: 13px; font-weight: 700; color: ${reached ? 'var(--accent-primary)' : 'var(--text-main)'}; white-space: nowrap;">
+                        ${data.sets} 組 <span style="font-size: 11px; font-weight: normal; color: var(--text-muted);">/ 建議 ${meta.target} 組</span>
+                    </span>
+                </div>
+                <div style="height: 8px; background: var(--bg-main); border-radius: 4px; overflow: hidden; margin-bottom: 6px;">
+                    <div style="height: 100%; width: ${pct}%; background: ${reached ? 'var(--accent-primary)' : meta.color}; border-radius: 4px; transition: width 0.35s ease;"></div>
+                </div>
+                <div style="font-size: 12px; color: var(--text-muted); line-height: 1.4;">${exSummary}</div>
+            </div>
+        `;
+    }).join('');
+
+    const untrainedHtml = untrainedMajors.length > 0
+        ? `<div style="margin-top: 10px; padding: 10px 12px; background: var(--bg-main); border-radius: 10px; font-size: 12px; color: var(--text-muted); line-height: 1.5;">
+               <strong style="color: var(--text-main);">本週尚未訓練：</strong>${untrainedMajors.join('、')}
+           </div>`
+        : `<div style="margin-top: 10px; padding: 10px 12px; background: rgba(29, 209, 161, 0.1); border-radius: 10px; font-size: 12px; color: var(--accent-primary); font-weight: 600;">
+               本週六大主要肌群皆已訓練到！
+           </div>`;
+
+    container.innerHTML = `${rowsHtml}${untrainedHtml}`;
+}
+
+window.scrollToOverviewSection = function(sectionId, btnEl) {
+    const target = document.getElementById(sectionId);
+    if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    const bar = document.getElementById('overview-jump-bar');
+    if (bar && btnEl) {
+        bar.querySelectorAll('.overview-jump-btn').forEach(b => b.classList.remove('active'));
+        btnEl.classList.add('active');
+        btnEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+};
 
 window.renderOverview = renderOverview;
 

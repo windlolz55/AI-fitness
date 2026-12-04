@@ -366,7 +366,7 @@ window.renderExerciseLibrary = function() {
         cat.exercises.forEach(ex => {
             const pill = document.createElement('button');
             pill.className = 'btn-secondary';
-            pill.style.padding = '8px 14px';
+            pill.style.padding = '8px 12px';
             pill.style.borderRadius = '20px';
             pill.style.fontSize = '13px';
             pill.style.display = 'flex';
@@ -374,8 +374,16 @@ window.renderExerciseLibrary = function() {
             pill.style.gap = '6px';
             pill.style.border = '1px solid var(--card-border)';
             pill.style.background = 'var(--card-bg)';
-            pill.innerHTML = `<i class="fa-solid fa-plus" style="color: var(--accent-primary);"></i> ${ex.name}`;
+            const hasGuide = Boolean(ex.target || (ex.instructions && ex.instructions.length > 0));
+            pill.innerHTML = `<i class="fa-solid fa-plus" style="color: var(--accent-primary);"></i><span>${ex.name}</span>${hasGuide ? `<span class="ex-info-trigger" title="查看肌群與要領" style="display:inline-flex;align-items:center;justify-content:center;margin-left:2px;padding:2px 4px;color:var(--text-muted);font-size:13px;"><i class="fa-solid fa-circle-info"></i></span>` : ''}`;
             pill.onclick = () => addExerciseAction(ex);
+            const infoBtn = pill.querySelector('.ex-info-trigger');
+            if (infoBtn) {
+                infoBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    if (typeof showExerciseGuide === 'function') showExerciseGuide(ex.name);
+                };
+            }
             exercisesContainer.appendChild(pill);
         });
         
