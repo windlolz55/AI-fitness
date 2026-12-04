@@ -1618,6 +1618,172 @@ function closeWorkoutModal() {
     document.getElementById('workout-setup-modal').style.display = 'none';
 }
 
+// ─── Workout Rest Timer ───────────────────────────────────────────────────────
+const restTimerState = {
+    defaultSec: parseInt(localStorage.getItem('rest_timer_default_sec')) || 90,
+    totalSec: parseInt(localStorage.getItem('rest_timer_default_sec')) || 90,
+    remainingSec: parseInt(localStorage.getItem('rest_timer_default_sec')) || 90,
+    endTime: null,
+    running: false,
+    intervalId: null
+};
+
+function formatTimerMMSS(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function playRestTimerBeep() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        [0, 0.22, 0.44].forEach(offset => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, ctx.currentTime + offset);
+            gain.gain.setValueAtTime(0.18, ctx.currentTime + offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.16);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + offset);
+            osc.stop(ctx.currentTime + offset + 0.17);
+        });
+    } catch (e) {}
+    if (navigator.vibrate) {
+        try { navigator.vibrate([200, 100, 200]); } catch (e) {}
+    }
+}
+
+function updateRestTimerUI() {
+    const disp = document.getElementById('rest-timer-display');
+    const fill = document.getElementById('rest-timer-progress-fill');
+    const toggleBtn = document.getElementById('btn-rest-toggle');
+    const label = document.getElementById('rest-timer-label');
+    if (disp) {
+        disp.innerText = formatTimerMMSS(restTimerState.remainingSec);
+        disp.style.color = restTimerState.remainingSec <= 0 ? 'var(--accent-primary)' : 'var(--text-main)';
+    }
+    if (fill) {
+        const pct = restTimerState.totalSec > 0 ? Math.max(0, Math.min(100, (restTimerState.remainingSec / restTimerState.totalSec) * 100)) : 0;
+        fill.style.width = `${pct}%`;
+    }
+    if (toggleBtn) {
+        toggleBtn.innerText = restTimerState.running ? '暫停' : (restTimerState.remainingSec <= 0 ? '重新開始' : '開始');
+    }
+    if (label && restTimerState.remainingSec > 0) {
+        label.innerText = restTimerState.running ? '休息倒數中...' : '組間休息計時';
+        label.style.color = 'var(--text-main)';
+    }
+    document.querySelectorAll('.rest-preset-btn').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.getAttribute('data-sec')) === restTimerState.defaultSec);
+    });
+}
+
+function stopRestTimerInterval() {
+    if (restTimerState.intervalId) {
+        clearInterval(restTimerState.intervalId);
+        restTimerState.intervalId = null;
+    }
+}
+
+function tickRestTimer() {
+    if (!restTimerState.running || !restTimerState.endTime) return;
+    const left = (restTimerState.endTime - Date.now()) / 1000;
+    if (left <= 0) {
+        restTimerState.remainingSec = 0;
+        restTimerState.running = false;
+        restTimerState.endTime = null;
+        stopRestTimerInterval();
+        updateRestTimerUI();
+        const label = document.getElementById('rest-timer-label');
+        if (label) {
+            label.innerText = '休息結束！開始下一組';
+            label.style.color = 'var(--accent-primary)';
+        }
+        playRestTimerBeep();
+    } else {
+        restTimerState.remainingSec = left;
+        updateRestTimerUI();
+    }
+}
+
+window.toggleRestTimerBar = function() {
+    const bar = document.getElementById('rest-timer-bar');
+    if (!bar) return;
+    const isHidden = bar.style.display === 'none';
+    bar.style.display = isHidden ? 'block' : 'none';
+    if (isHidden) updateRestTimerUI();
+};
+
+window.closeRestTimerBar = function() {
+    stopRestTimerInterval();
+    restTimerState.running = false;
+    restTimerState.endTime = null;
+    const bar = document.getElementById('rest-timer-bar');
+    if (bar) bar.style.display = 'none';
+};
+
+window.startRestTimer = function(seconds) {
+    const sec = Math.max(5, parseInt(seconds) || restTimerState.defaultSec);
+    restTimerState.defaultSec = sec;
+    restTimerState.totalSec = sec;
+    restTimerState.remainingSec = sec;
+    restTimerState.running = true;
+    restTimerState.endTime = Date.now() + sec * 1000;
+    try { localStorage.setItem('rest_timer_default_sec', String(sec)); } catch (e) {}
+
+    const bar = document.getElementById('rest-timer-bar');
+    if (bar) bar.style.display = 'block';
+
+    stopRestTimerInterval();
+    restTimerState.intervalId = setInterval(tickRestTimer, 200);
+    updateRestTimerUI();
+};
+
+window.toggleRestTimerRunning = function() {
+    if (restTimerState.running) {
+        tickRestTimer();
+        restTimerState.running = false;
+        restTimerState.endTime = null;
+        stopRestTimerInterval();
+        updateRestTimerUI();
+    } else {
+        if (restTimerState.remainingSec <= 0) {
+            startRestTimer(restTimerState.defaultSec);
+            return;
+        }
+        restTimerState.running = true;
+        restTimerState.endTime = Date.now() + restTimerState.remainingSec * 1000;
+        stopRestTimerInterval();
+        restTimerState.intervalId = setInterval(tickRestTimer, 200);
+        updateRestTimerUI();
+    }
+};
+
+window.adjustRestTimer = function(deltaSec) {
+    const next = Math.max(0, Math.ceil(restTimerState.remainingSec) + deltaSec);
+    restTimerState.remainingSec = next;
+    if (next > restTimerState.totalSec) restTimerState.totalSec = next;
+    if (restTimerState.running) {
+        restTimerState.endTime = Date.now() + next * 1000;
+        if (next === 0) tickRestTimer();
+    }
+    updateRestTimerUI();
+};
+
+window.resetRestTimer = function() {
+    stopRestTimerInterval();
+    restTimerState.running = false;
+    restTimerState.endTime = null;
+    restTimerState.totalSec = restTimerState.defaultSec;
+    restTimerState.remainingSec = restTimerState.defaultSec;
+    updateRestTimerUI();
+};
+
 function openAddExerciseModal() {
     document.getElementById('workout-index-val').value = -1;
     document.getElementById('workout-name-val').value = '';

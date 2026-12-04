@@ -285,6 +285,71 @@ body {
     font-weight: 600;
 }
 
+/* Floating Rest Timer Bar */
+.rest-timer-bar {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 84px;
+    width: calc(100% - 28px);
+    max-width: 452px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    padding: 12px 14px 12px 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    z-index: 950;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+.rest-timer-progress-track {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--bg-main);
+}
+.rest-timer-progress-fill {
+    height: 100%;
+    width: 100%;
+    background: var(--accent-primary);
+    transition: width 0.25s linear;
+}
+.rest-preset-btn {
+    flex: 1;
+    border: 1px solid var(--card-border);
+    background: var(--bg-main);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 4px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.rest-preset-btn.active {
+    background: rgba(29, 209, 161, 0.16);
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+}
+.rest-ctrl-btn {
+    flex: 1;
+    border: 1px solid var(--card-border);
+    background: var(--bg-main);
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 6px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+.rest-ctrl-btn.primary {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #fff;
+}
+
 /* Overview Sub-Tab Bar */
 .overview-jump-bar {
     display: grid;
