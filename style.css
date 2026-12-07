@@ -359,6 +359,49 @@ body {
     from { opacity: 1; }
     to { opacity: 0.72; }
 }
+.rest-timer-bar.minimized {
+    padding: 9px 12px;
+    border-radius: 14px;
+}
+
+/* Per-Set Check Buttons on Workout Card */
+.workout-sets-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--card-border);
+}
+.workout-sets-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex: 1;
+}
+.workout-set-btn {
+    min-width: 34px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid var(--card-border);
+    background: var(--bg-main);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.workout-set-btn.done {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #fff;
+}
 
 /* Overview Sub-Tab Bar */
 .overview-jump-bar {

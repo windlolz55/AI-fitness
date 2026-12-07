@@ -1105,26 +1105,49 @@ function buildExerciseItemHTML(ex) {
     const catHtml = cat ? ` <span style="font-size:13px;font-weight:normal;color:var(--text-muted);">(${cat})</span>` : '';
     const repsUnit = (!isNaN(ex.reps) && String(ex.reps).trim() !== '') ? '次' : '';
     const weightStr = ex.weight > 0 ? ex.weight + 'kg, ' : '';
+    const safeName = String(ex.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+    const totalSets = Math.min(12, Math.max(0, parseInt(ex.sets) || 0));
+    let setsRowHtml = '';
+    if (totalSets > 0) {
+        let doneCount = 0;
+        const setBtns = [];
+        for (let i = 0; i < totalSets; i++) {
+            const setDone = Array.isArray(ex.completedSets) ? Boolean(ex.completedSets[i]) : isCompleted;
+            if (setDone) doneCount++;
+            setBtns.push(
+                `<button type="button" class="workout-set-btn${setDone ? ' done' : ''}" onclick="event.stopPropagation(); toggleWorkoutSet('${safeName}', ${i})" title="第 ${i + 1} 組">${setDone ? '<i class="fa-solid fa-check" style="font-size:10px;"></i>' : ''}${i + 1}</button>`
+            );
+        }
+        setsRowHtml = `
+            <div class="workout-sets-row">
+                <div class="workout-sets-list">${setBtns.join('')}</div>
+                <span style="font-size:12px;font-weight:600;color:${doneCount === totalSets ? 'var(--accent-primary)' : 'var(--text-muted)'};white-space:nowrap;">${doneCount}/${totalSets}組</span>
+            </div>`;
+    }
 
     return `
-        <div class="card log-item" data-name="${ex.name}" style="display:flex;align-items:center;justify-content:space-between;padding:16px;margin-bottom:12px;">
-            <div class="drag-handle" style="padding-right:12px;color:var(--text-muted);opacity:0.5;cursor:grab;font-size:18px;">
-                <i class="fa-solid fa-grip-lines"></i>
-            </div>
-            <div style="display:flex;align-items:center;gap:16px;flex:1;cursor:pointer;min-width:0;" onclick="openWorkoutModal('${ex.name}')">
-                <div style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--text-main);flex-shrink:0;">
-                    <i class="fa-solid ${icon}"></i>
+        <div class="card log-item" data-name="${ex.name}" style="padding:14px 16px;margin-bottom:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div class="drag-handle" style="padding-right:12px;color:var(--text-muted);opacity:0.5;cursor:grab;font-size:18px;">
+                    <i class="fa-solid fa-grip-lines"></i>
                 </div>
-                <div style="flex:1;min-width:0;">
-                    <div style="font-weight:500;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ex.name}${catHtml}</div>
-                    <div style="font-size:12px;color:${statusColor};margin-top:4px;">
-                        ${isCompleted ? '<i class="fa-solid fa-check"></i> ' : '目標: '}${weightStr}${ex.sets}組, ${ex.reps}${repsUnit}
+                <div style="display:flex;align-items:center;gap:14px;flex:1;cursor:pointer;min-width:0;" onclick="openWorkoutModal('${safeName}')">
+                    <div style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--text-main);flex-shrink:0;">
+                        <i class="fa-solid ${icon}"></i>
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="font-weight:500;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ex.name}${catHtml}</div>
+                        <div style="font-size:12px;color:${statusColor};margin-top:4px;">
+                            ${isCompleted ? '<i class="fa-solid fa-check"></i> ' : '目標: '}${weightStr}${ex.sets}組, ${ex.reps}${repsUnit}
+                        </div>
                     </div>
                 </div>
+                <div style="font-size:28px;color:${checkColor};padding:8px 0 8px 16px;cursor:pointer;" onclick="toggleWorkoutCheck('${safeName}')">
+                    <i class="fa-${checkStyle} fa-circle-check"></i>
+                </div>
             </div>
-            <div style="font-size:28px;color:${checkColor};padding:8px 0 8px 16px;cursor:pointer;" onclick="toggleWorkoutCheck('${ex.name}')">
-                <i class="fa-${checkStyle} fa-circle-check"></i>
-            </div>
+            ${setsRowHtml}
         </div>`;
 }
 
@@ -1411,10 +1434,12 @@ function toggleWorkoutCheck(name) {
     const existingIdx = workouts.findIndex(w => w.name === name);
     
     if (existingIdx >= 0) {
-        if (workouts[existingIdx].completed === undefined) {
-            workouts[existingIdx].completed = false; // default is true for old ones, so flip to false
-        } else {
-            workouts[existingIdx].completed = !workouts[existingIdx].completed;
+        const w = workouts[existingIdx];
+        const nextVal = w.completed === undefined ? false : !w.completed;
+        w.completed = nextVal;
+        const totalSets = Math.min(12, Math.max(0, parseInt(w.sets) || 0));
+        if (totalSets > 0) {
+            w.completedSets = Array(totalSets).fill(nextVal);
         }
         
         setAndSync('fitness_daily', JSON.stringify(dailyData));
@@ -1422,6 +1447,34 @@ function toggleWorkoutCheck(name) {
         if (typeof updateDashboard === 'function') updateDashboard();
     }
 }
+
+window.toggleWorkoutSet = function(name, setIdx) {
+    if (!dailyData[selectedLogDate] || !dailyData[selectedLogDate].workouts) return;
+    const workouts = dailyData[selectedLogDate].workouts;
+    const w = workouts.find(item => item.name === name);
+    if (!w) return;
+
+    const totalSets = Math.min(12, Math.max(1, parseInt(w.sets) || 1));
+    const wasCompleted = isWorkoutCompleted(w);
+    if (!Array.isArray(w.completedSets) || w.completedSets.length !== totalSets) {
+        const old = Array.isArray(w.completedSets) ? w.completedSets : [];
+        w.completedSets = Array.from({ length: totalSets }, (_, idx) => (idx < old.length ? Boolean(old[idx]) : wasCompleted));
+    }
+
+    const nextSetDone = !w.completedSets[setIdx];
+    w.completedSets[setIdx] = nextSetDone;
+    const doneCount = w.completedSets.filter(Boolean).length;
+    w.completed = (doneCount === totalSets);
+
+    setAndSync('fitness_daily', JSON.stringify(dailyData));
+    renderWorkout();
+    if (typeof updateDashboard === 'function') updateDashboard();
+
+    // 剛勾選完成某組時：在計時條標記進度並重設休息秒數待命（由使用者點開始再倒數）
+    if (nextSetDone && typeof prepareRestTimerForSet === 'function') {
+        prepareRestTimerForSet(name, setIdx + 1, totalSets, doneCount);
+    }
+};
 
 function buildExerciseGuideHTML(info) {
     if (!info) return '';
@@ -1626,6 +1679,8 @@ const restTimerState = {
     endTime: null,
     running: false,
     ringing: false,
+    minimized: false,
+    contextLabel: '',
     intervalId: null,
     alarmIntervalId: null
 };
@@ -1705,37 +1760,56 @@ function stopRestAlarm() {
 }
 
 function updateRestTimerUI() {
+    const bar = document.getElementById('rest-timer-bar');
+    const expanded = document.getElementById('rest-timer-expanded');
+    const mini = document.getElementById('rest-timer-mini');
     const disp = document.getElementById('rest-timer-display');
+    const miniDisp = document.getElementById('mini-rest-display');
+    const miniHint = document.getElementById('mini-set-hint');
     const fill = document.getElementById('rest-timer-progress-fill');
     const toggleBtn = document.getElementById('btn-rest-toggle');
+    const miniToggleBtn = document.getElementById('btn-mini-rest-toggle');
     const label = document.getElementById('rest-timer-label');
+
+    if (bar) bar.classList.toggle('minimized', restTimerState.minimized);
+    if (expanded) expanded.style.display = restTimerState.minimized ? 'none' : 'block';
+    if (mini) mini.style.display = restTimerState.minimized ? 'flex' : 'none';
+
+    const timeStr = formatTimerMMSS(restTimerState.remainingSec);
+    const timeColor = restTimerState.ringing ? '#ff4757' : (restTimerState.remainingSec <= 0 ? 'var(--accent-primary)' : 'var(--text-main)');
     if (disp) {
-        disp.innerText = formatTimerMMSS(restTimerState.remainingSec);
-        disp.style.color = restTimerState.ringing ? '#ff4757' : (restTimerState.remainingSec <= 0 ? 'var(--accent-primary)' : 'var(--text-main)');
+        disp.innerText = timeStr;
+        disp.style.color = timeColor;
+    }
+    if (miniDisp) {
+        miniDisp.innerText = timeStr;
+        miniDisp.style.color = timeColor;
+    }
+    if (miniHint) {
+        miniHint.innerText = restTimerState.ringing ? '時間到！' : (restTimerState.contextLabel || '');
+        miniHint.style.color = restTimerState.ringing ? '#ff4757' : 'var(--text-muted)';
     }
     if (fill) {
         const pct = restTimerState.totalSec > 0 ? Math.max(0, Math.min(100, (restTimerState.remainingSec / restTimerState.totalSec) * 100)) : 0;
         fill.style.width = `${pct}%`;
         fill.style.background = restTimerState.ringing ? '#ff4757' : 'var(--accent-primary)';
     }
-    if (toggleBtn) {
-        toggleBtn.classList.toggle('ringing', restTimerState.ringing);
-        toggleBtn.classList.toggle('primary', !restTimerState.ringing);
-        if (restTimerState.ringing) {
-            toggleBtn.innerText = '停止響鈴';
-        } else {
-            toggleBtn.innerText = restTimerState.running ? '暫停' : (restTimerState.remainingSec <= 0 ? '開始' : '開始');
-        }
-    }
+    const btnText = restTimerState.ringing ? '停止響鈴' : (restTimerState.running ? '暫停' : '開始');
+    [toggleBtn, miniToggleBtn].forEach(b => {
+        if (!b) return;
+        b.classList.toggle('ringing', restTimerState.ringing);
+        b.classList.toggle('primary', !restTimerState.ringing);
+        b.innerText = btnText;
+    });
     if (label) {
         if (restTimerState.ringing) {
             label.innerText = '時間到！點擊停止響鈴';
             label.style.color = '#ff4757';
         } else if (restTimerState.running) {
-            label.innerText = '休息倒數中...';
+            label.innerText = restTimerState.contextLabel ? `休息中 · ${restTimerState.contextLabel}` : '休息倒數中...';
             label.style.color = 'var(--accent-primary)';
         } else {
-            label.innerText = '組間休息計時';
+            label.innerText = restTimerState.contextLabel || '組間休息計時';
             label.style.color = 'var(--text-main)';
         }
     }
@@ -1766,15 +1840,43 @@ function tickRestTimer() {
     }
 }
 
+window.prepareRestTimerForSet = function(exName, setNum, totalSets, doneCount) {
+    stopRestAlarm();
+    stopRestTimerInterval();
+    restTimerState.running = false;
+    restTimerState.endTime = null;
+    restTimerState.totalSec = restTimerState.defaultSec;
+    restTimerState.remainingSec = restTimerState.defaultSec;
+    restTimerState.contextLabel = doneCount >= totalSets
+        ? `${exName} 已完成全部 ${totalSets} 組`
+        : `${exName} 第 ${setNum}/${totalSets} 組完成`;
+
+    const bar = document.getElementById('rest-timer-bar');
+    if (bar && bar.style.display === 'none') {
+        bar.style.display = 'block';
+    }
+    updateRestTimerUI();
+    updateSessionTimerUI();
+};
+
 window.toggleRestTimerBar = function() {
     const bar = document.getElementById('rest-timer-bar');
     if (!bar) return;
     const isHidden = bar.style.display === 'none';
-    bar.style.display = isHidden ? 'block' : 'none';
     if (isHidden) {
+        restTimerState.minimized = false;
+        bar.style.display = 'block';
         updateRestTimerUI();
         updateSessionTimerUI();
+    } else {
+        bar.style.display = 'none';
     }
+};
+
+window.toggleRestTimerMinimize = function() {
+    restTimerState.minimized = !restTimerState.minimized;
+    updateRestTimerUI();
+    updateSessionTimerUI();
 };
 
 window.closeRestTimerBar = function() {
@@ -1782,6 +1884,7 @@ window.closeRestTimerBar = function() {
     stopRestTimerInterval();
     restTimerState.running = false;
     restTimerState.endTime = null;
+    restTimerState.minimized = false;
     const bar = document.getElementById('rest-timer-bar');
     if (bar) bar.style.display = 'none';
 };
@@ -1849,12 +1952,43 @@ window.resetRestTimer = function() {
     updateRestTimerUI();
 };
 
-// ─── Workout Session Timer (Start to End) ─────────────────────────────────────
+// ─── Workout Session Timer (Start / Pause / Resume / End) ─────────────────────
 let sessionTimerIntervalId = null;
 
-function getSessionStartTs() {
-    const raw = parseInt(localStorage.getItem('workout_session_start_ts'));
-    return (!isNaN(raw) && raw > 0) ? raw : null;
+function getSessionState() {
+    try {
+        const raw = localStorage.getItem('workout_session_state');
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.firstStartTs) return parsed;
+        }
+        // 相容舊版單一 timestamp
+        const legacy = parseInt(localStorage.getItem('workout_session_start_ts'));
+        if (!isNaN(legacy) && legacy > 0) {
+            const migrated = { firstStartTs: legacy, startTs: legacy, accumulatedMs: 0, paused: false };
+            localStorage.setItem('workout_session_state', JSON.stringify(migrated));
+            localStorage.removeItem('workout_session_start_ts');
+            return migrated;
+        }
+    } catch (e) {}
+    return null;
+}
+
+function saveSessionState(state) {
+    try {
+        if (state) localStorage.setItem('workout_session_state', JSON.stringify(state));
+        else {
+            localStorage.removeItem('workout_session_state');
+            localStorage.removeItem('workout_session_start_ts');
+        }
+    } catch (e) {}
+}
+
+function getSessionElapsedMs(state) {
+    if (!state) return 0;
+    const base = state.accumulatedMs || 0;
+    if (state.paused || !state.startTs) return base;
+    return base + Math.max(0, Date.now() - state.startTs);
 }
 
 function formatClockHHMM(ts) {
@@ -1863,45 +1997,61 @@ function formatClockHHMM(ts) {
 }
 
 function updateSessionTimerUI() {
-    const startTs = getSessionStartTs();
+    const state = getSessionState();
     const disp = document.getElementById('session-timer-display');
     const btn = document.getElementById('btn-session-toggle');
+    const pauseBtn = document.getElementById('btn-session-pause');
     const dot = document.getElementById('session-status-dot');
     const info = document.getElementById('session-start-info');
     const topIconBtn = document.getElementById('btn-open-rest-timer');
+    const miniWrap = document.getElementById('mini-session-wrap');
+    const miniDot = document.getElementById('mini-session-dot');
+    const miniDisp = document.getElementById('mini-session-display');
 
-    if (startTs) {
-        const elapsedSec = Math.max(0, (Date.now() - startTs) / 1000);
+    if (state) {
+        const elapsedSec = getSessionElapsedMs(state) / 1000;
+        const durStr = formatDurationHMS(elapsedSec);
         if (disp) {
-            disp.innerText = formatDurationHMS(elapsedSec);
-            disp.style.color = 'var(--accent-primary)';
+            disp.innerText = durStr;
+            disp.style.color = state.paused ? '#f59e0b' : 'var(--accent-primary)';
+        }
+        if (pauseBtn) {
+            pauseBtn.style.display = 'inline-block';
+            pauseBtn.innerText = state.paused ? '繼續' : '暫停';
+            pauseBtn.style.color = state.paused ? 'var(--accent-primary)' : 'var(--text-main)';
         }
         if (btn) {
-            btn.innerText = '結束運動';
+            btn.innerText = '結束';
             btn.style.background = 'rgba(255, 71, 87, 0.14)';
             btn.style.borderColor = 'rgba(255, 71, 87, 0.45)';
             btn.style.color = '#ff4757';
         }
         if (dot) {
-            dot.style.background = 'var(--accent-primary)';
+            dot.style.background = state.paused ? '#f59e0b' : 'var(--accent-primary)';
             dot.style.opacity = '1';
         }
         if (info) {
-            info.innerText = `${formatClockHHMM(startTs)} 開始`;
+            info.innerText = state.paused
+                ? `${formatClockHHMM(state.firstStartTs)} 開始 · 已暫停`
+                : `${formatClockHHMM(state.firstStartTs)} 開始`;
             info.style.display = 'block';
         }
         if (topIconBtn) {
-            topIconBtn.style.color = '#ff9f43';
+            topIconBtn.style.color = state.paused ? '#f59e0b' : '#ff9f43';
         }
+        if (miniWrap) miniWrap.style.display = 'inline-flex';
+        if (miniDot) miniDot.style.background = state.paused ? '#f59e0b' : 'var(--accent-primary)';
+        if (miniDisp) miniDisp.innerText = durStr;
     } else {
         if (disp) {
             disp.innerText = '00:00';
             disp.style.color = 'var(--text-main)';
         }
+        if (pauseBtn) pauseBtn.style.display = 'none';
         if (btn) {
             btn.innerText = '開始運動';
-            btn.style.background = 'rgba(29, 209, 161, 0.12)';
-            btn.style.borderColor = 'rgba(29, 209, 161, 0.4)';
+            btn.style.background = 'rgba(16, 185, 129, 0.12)';
+            btn.style.borderColor = 'rgba(16, 185, 129, 0.4)';
             btn.style.color = 'var(--accent-primary)';
         }
         if (dot) {
@@ -1909,37 +2059,52 @@ function updateSessionTimerUI() {
             dot.style.opacity = '0.4';
         }
         if (info) info.style.display = 'none';
-        if (topIconBtn) {
-            topIconBtn.style.color = 'var(--accent-primary)';
-        }
+        if (topIconBtn) topIconBtn.style.color = 'var(--accent-primary)';
+        if (miniWrap) miniWrap.style.display = 'none';
     }
 }
 
 function ensureSessionTimerLoop() {
     if (sessionTimerIntervalId) clearInterval(sessionTimerIntervalId);
-    if (getSessionStartTs()) {
+    const state = getSessionState();
+    if (state && !state.paused) {
         sessionTimerIntervalId = setInterval(updateSessionTimerUI, 1000);
+    } else {
+        sessionTimerIntervalId = null;
     }
     updateSessionTimerUI();
 }
 
+window.pauseResumeWorkoutSession = function() {
+    const state = getSessionState();
+    if (!state) return;
+    if (state.paused) {
+        state.paused = false;
+        state.startTs = Date.now();
+    } else {
+        state.accumulatedMs = getSessionElapsedMs(state);
+        state.startTs = null;
+        state.paused = true;
+    }
+    saveSessionState(state);
+    ensureSessionTimerLoop();
+};
+
 window.toggleWorkoutSessionTimer = function() {
-    const startTs = getSessionStartTs();
-    if (!startTs) {
+    const state = getSessionState();
+    if (!state) {
         const now = Date.now();
-        try { localStorage.setItem('workout_session_start_ts', String(now)); } catch (e) {}
+        saveSessionState({ firstStartTs: now, startTs: now, accumulatedMs: 0, paused: false });
         ensureSessionTimerLoop();
     } else {
         const endTs = Date.now();
-        const elapsedMin = Math.max(1, Math.round((endTs - startTs) / 60000));
-        const startStr = formatClockHHMM(startTs);
+        const totalMs = getSessionElapsedMs(state);
+        const elapsedMin = Math.max(1, Math.round(totalMs / 60000));
+        const startStr = formatClockHHMM(state.firstStartTs);
         const endStr = formatClockHHMM(endTs);
-        const shouldSave = confirm(`本次運動時間：${startStr} ~ ${endStr}（共 ${elapsedMin} 分鐘）\n\n是否將 ${elapsedMin} 分鐘寫入今日運動時長？`);
-        try { localStorage.removeItem('workout_session_start_ts'); } catch (e) {}
-        if (sessionTimerIntervalId) {
-            clearInterval(sessionTimerIntervalId);
-            sessionTimerIntervalId = null;
-        }
+        const shouldSave = confirm(`本次運動時間：${startStr} ~ ${endStr}（實際計時 ${elapsedMin} 分鐘）\n\n是否將 ${elapsedMin} 分鐘寫入今日運動時長？`);
+        saveSessionState(null);
+        ensureSessionTimerLoop();
         if (shouldSave) {
             const targetDate = (typeof selectedLogDate !== 'undefined' && selectedLogDate) || getTodayDateStr();
             if (!dailyData[targetDate]) {
@@ -1951,7 +2116,6 @@ window.toggleWorkoutSessionTimer = function() {
             if (targetDate === getTodayDateStr() && typeof updateDailyData === 'function') updateDailyData();
             if (typeof renderWorkout === 'function') renderWorkout();
         }
-        updateSessionTimerUI();
     }
 };
 
