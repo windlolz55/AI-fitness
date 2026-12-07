@@ -298,7 +298,7 @@ body {
     border-radius: 18px;
     padding: 12px 14px 12px 14px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-    z-index: 950;
+    z-index: 1050;
     box-sizing: border-box;
     overflow: hidden;
 }

@@ -1108,46 +1108,33 @@ function buildExerciseItemHTML(ex) {
     const safeName = String(ex.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
     const totalSets = Math.min(12, Math.max(0, parseInt(ex.sets) || 0));
-    let setsRowHtml = '';
-    if (totalSets > 0) {
-        let doneCount = 0;
-        const setBtns = [];
-        for (let i = 0; i < totalSets; i++) {
-            const setDone = Array.isArray(ex.completedSets) ? Boolean(ex.completedSets[i]) : isCompleted;
-            if (setDone) doneCount++;
-            setBtns.push(
-                `<button type="button" class="workout-set-btn${setDone ? ' done' : ''}" onclick="event.stopPropagation(); toggleWorkoutSet('${safeName}', ${i})" title="第 ${i + 1} 組">${setDone ? '<i class="fa-solid fa-check" style="font-size:10px;"></i>' : ''}${i + 1}</button>`
-            );
+    let partialHint = '';
+    if (totalSets > 0 && !isCompleted && Array.isArray(ex.completedSets)) {
+        const doneCount = ex.completedSets.slice(0, totalSets).filter(Boolean).length;
+        if (doneCount > 0) {
+            partialHint = ` <span style="color:var(--accent-primary);font-weight:600;">· 已做 ${doneCount}/${totalSets}組</span>`;
         }
-        setsRowHtml = `
-            <div class="workout-sets-row">
-                <div class="workout-sets-list">${setBtns.join('')}</div>
-                <span style="font-size:12px;font-weight:600;color:${doneCount === totalSets ? 'var(--accent-primary)' : 'var(--text-muted)'};white-space:nowrap;">${doneCount}/${totalSets}組</span>
-            </div>`;
     }
 
     return `
-        <div class="card log-item" data-name="${ex.name}" style="padding:14px 16px;margin-bottom:12px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-                <div class="drag-handle" style="padding-right:12px;color:var(--text-muted);opacity:0.5;cursor:grab;font-size:18px;">
-                    <i class="fa-solid fa-grip-lines"></i>
+        <div class="card log-item" data-name="${ex.name}" style="display:flex;align-items:center;justify-content:space-between;padding:16px;margin-bottom:12px;">
+            <div class="drag-handle" style="padding-right:12px;color:var(--text-muted);opacity:0.5;cursor:grab;font-size:18px;">
+                <i class="fa-solid fa-grip-lines"></i>
+            </div>
+            <div style="display:flex;align-items:center;gap:16px;flex:1;cursor:pointer;min-width:0;" onclick="openWorkoutModal('${safeName}')">
+                <div style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--text-main);flex-shrink:0;">
+                    <i class="fa-solid ${icon}"></i>
                 </div>
-                <div style="display:flex;align-items:center;gap:14px;flex:1;cursor:pointer;min-width:0;" onclick="openWorkoutModal('${safeName}')">
-                    <div style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--text-main);flex-shrink:0;">
-                        <i class="fa-solid ${icon}"></i>
+                <div style="flex:1;min-width:0;">
+                    <div style="font-weight:500;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ex.name}${catHtml}</div>
+                    <div style="font-size:12px;color:${statusColor};margin-top:4px;">
+                        ${isCompleted ? '<i class="fa-solid fa-check"></i> ' : '目標: '}${weightStr}${ex.sets}組, ${ex.reps}${repsUnit}${partialHint}
                     </div>
-                    <div style="flex:1;min-width:0;">
-                        <div style="font-weight:500;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ex.name}${catHtml}</div>
-                        <div style="font-size:12px;color:${statusColor};margin-top:4px;">
-                            ${isCompleted ? '<i class="fa-solid fa-check"></i> ' : '目標: '}${weightStr}${ex.sets}組, ${ex.reps}${repsUnit}
-                        </div>
-                    </div>
-                </div>
-                <div style="font-size:28px;color:${checkColor};padding:8px 0 8px 16px;cursor:pointer;" onclick="toggleWorkoutCheck('${safeName}')">
-                    <i class="fa-${checkStyle} fa-circle-check"></i>
                 </div>
             </div>
-            ${setsRowHtml}
+            <div style="font-size:28px;color:${checkColor};padding:8px 0 8px 16px;cursor:pointer;" onclick="toggleWorkoutCheck('${safeName}')">
+                <i class="fa-${checkStyle} fa-circle-check"></i>
+            </div>
         </div>`;
 }
 
@@ -1468,6 +1455,7 @@ window.toggleWorkoutSet = function(name, setIdx) {
 
     setAndSync('fitness_daily', JSON.stringify(dailyData));
     renderWorkout();
+    renderWorkoutModalSetsTracker(name);
     if (typeof updateDashboard === 'function') updateDashboard();
 
     // 剛勾選完成某組時：在計時條標記進度並重設休息秒數待命（由使用者點開始再倒數）
@@ -1475,6 +1463,43 @@ window.toggleWorkoutSet = function(name, setIdx) {
         prepareRestTimerForSet(name, setIdx + 1, totalSets, doneCount);
     }
 };
+
+function renderWorkoutModalSetsTracker(name) {
+    const container = document.getElementById('workout-sets-tracker-container');
+    const listEl = document.getElementById('workout-modal-sets-list');
+    const progressEl = document.getElementById('workout-sets-progress-text');
+    if (!container || !listEl) return;
+
+    const entry = dailyData[selectedLogDate];
+    const logged = entry && Array.isArray(entry.workouts)
+        ? entry.workouts.find(w => w.name === name)
+        : null;
+
+    const totalSets = logged ? Math.min(12, Math.max(0, parseInt(logged.sets) || 0)) : 0;
+    if (!logged || totalSets <= 0) {
+        container.style.display = 'none';
+        return;
+    }
+
+    const isCompleted = isWorkoutCompleted(logged);
+    const safeName = String(logged.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    let doneCount = 0;
+    const btns = [];
+    for (let i = 0; i < totalSets; i++) {
+        const setDone = Array.isArray(logged.completedSets) ? Boolean(logged.completedSets[i]) : isCompleted;
+        if (setDone) doneCount++;
+        btns.push(
+            `<button type="button" class="workout-set-btn${setDone ? ' done' : ''}" onclick="toggleWorkoutSet('${safeName}', ${i})">${setDone ? '<i class="fa-solid fa-check" style="font-size:10px;"></i>' : ''}第${i + 1}組</button>`
+        );
+    }
+
+    listEl.innerHTML = btns.join('');
+    if (progressEl) {
+        progressEl.innerText = `${doneCount}/${totalSets} 組`;
+        progressEl.style.color = doneCount === totalSets ? 'var(--accent-primary)' : 'var(--text-muted)';
+    }
+    container.style.display = 'block';
+}
 
 function buildExerciseGuideHTML(info) {
     if (!info) return '';
@@ -1609,6 +1634,8 @@ function openWorkoutModal(name) {
             guidePanel.innerHTML = '';
         }
     }
+
+    renderWorkoutModalSetsTracker(name);
     
     document.getElementById('workout-setup-modal').style.display = 'flex';
 }
@@ -2143,8 +2170,10 @@ function openAddExerciseModal() {
     document.getElementById('btn-save-workout').innerText = '完成打卡';
     const guideBtn = document.getElementById('btn-toggle-workout-guide');
     const guidePanel = document.getElementById('workout-guide-panel');
+    const setsTracker = document.getElementById('workout-sets-tracker-container');
     if (guideBtn) guideBtn.style.display = 'none';
     if (guidePanel) guidePanel.style.display = 'none';
+    if (setsTracker) setsTracker.style.display = 'none';
     
     document.getElementById('workout-setup-modal').style.display = 'flex';
 }
