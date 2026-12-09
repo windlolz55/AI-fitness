@@ -1,5 +1,6 @@
 let hiddenFoodIds = JSON.parse(localStorage.getItem('hiddenFoodIds')) || [];
 let customFoodOrder = JSON.parse(localStorage.getItem('customFoodOrder')) || {};
+let pinnedFoodIds = JSON.parse(localStorage.getItem('pinnedFoodIds')) || [];
 let isFoodDBEditMode = false;
 let selectedFoodDbIds = new Set();
 let dbSortable = null;
@@ -133,7 +134,7 @@ function handleLogout() {
         }
 
         const forceClearAndReload = () => {
-            const syncableKeys = ['fitness_profile', 'fitness_logs', 'fitness_daily', 'fitness_routines', 'fitness_templates', 'fitness_routine_plan', 'customFoods', 'foodOverrides', 'favoriteFoodIds', 'fitness_theme', 'hiddenFoodIds', 'customFoodOrder', 'last_updated', 'gemini_api_key'];
+            const syncableKeys = ['fitness_profile', 'fitness_logs', 'fitness_daily', 'fitness_routines', 'fitness_templates', 'fitness_routine_plan', 'customFoods', 'foodOverrides', 'favoriteFoodIds', 'fitness_theme', 'hiddenFoodIds', 'customFoodOrder', 'pinnedFoodIds', 'last_updated', 'gemini_api_key'];
             syncableKeys.forEach(k => localStorage.removeItem(k));
             setTimeout(() => { window.location.reload(true); }, 100);
         };
@@ -165,6 +166,7 @@ function saveToFirestore() {
         favoriteFoodIds: JSON.stringify(typeof favoriteFoodIds !== 'undefined' ? favoriteFoodIds : []) || '[]',
         hiddenFoodIds: JSON.stringify(typeof hiddenFoodIds !== 'undefined' ? hiddenFoodIds : []) || '[]',
         customFoodOrder: JSON.stringify(typeof customFoodOrder !== 'undefined' ? customFoodOrder : {}) || '{}',
+        pinnedFoodIds: JSON.stringify(typeof pinnedFoodIds !== 'undefined' ? pinnedFoodIds : []) || '[]',
         fitness_theme: document.body.getAttribute('data-theme') || 'light',
         last_updated: firebase.firestore.FieldValue.serverTimestamp()
     };
@@ -187,7 +189,7 @@ window.setAndSync = function(key, value) {
     } catch(e) {
         console.warn('localStorage setItem failed, bypassing for cloud sync:', e);
     }
-    const syncableKeys = ['fitness_profile', 'fitness_logs', 'fitness_daily', 'fitness_routines', 'fitness_templates', 'fitness_routine_plan', 'customFoods', 'foodOverrides', 'favoriteFoodIds', 'fitness_theme', 'hiddenFoodIds', 'customFoodOrder', 'gemini_api_key'];
+    const syncableKeys = ['fitness_profile', 'fitness_logs', 'fitness_daily', 'fitness_routines', 'fitness_templates', 'fitness_routine_plan', 'customFoods', 'foodOverrides', 'favoriteFoodIds', 'fitness_theme', 'hiddenFoodIds', 'customFoodOrder', 'pinnedFoodIds', 'gemini_api_key'];
     if (syncableKeys.includes(key) && auth.currentUser) {
         return saveToFirestore();
     }
@@ -269,6 +271,12 @@ function setupFirestoreListener(uid) {
                 changed = true;
             }
 
+            const currentPinnedStr = JSON.stringify(typeof pinnedFoodIds !== 'undefined' ? pinnedFoodIds : []);
+            if (data.pinnedFoodIds && data.pinnedFoodIds !== currentPinnedStr) {
+                pinnedFoodIds = JSON.parse(data.pinnedFoodIds);
+                changed = true;
+            }
+
             const currentFoodOverridesStr = JSON.stringify(typeof foodOverrides !== 'undefined' ? foodOverrides : {});
             if (data.foodOverrides && data.foodOverrides !== currentFoodOverridesStr) {
                 try {
@@ -279,7 +287,7 @@ function setupFirestoreListener(uid) {
             }
             
             // Best-effort save to localStorage (bypass quota crashes)
-            const keys = ['fitness_profile', 'fitness_logs', 'fitness_daily', 'fitness_routines', 'fitness_templates', 'fitness_routine_plan', 'customFoods', 'foodOverrides', 'favoriteFoodIds', 'fitness_theme', 'hiddenFoodIds', 'customFoodOrder', 'gemini_api_key'];
+            const keys = ['fitness_profile', 'fitness_logs', 'fitness_daily', 'fitness_routines', 'fitness_templates', 'fitness_routine_plan', 'customFoods', 'foodOverrides', 'favoriteFoodIds', 'fitness_theme', 'hiddenFoodIds', 'customFoodOrder', 'pinnedFoodIds', 'gemini_api_key'];
             keys.forEach(k => {
                 try { if (data[k]) localStorage.setItem(k, data[k]); } catch(e) {}
             });
@@ -344,10 +352,11 @@ window.manualSync = async function() {
                 fitnessRoutinePlan = (data.fitness_routine_plan ? JSON.parse(data.fitness_routine_plan) : null) || { mode: 'none' };
                 customFoods = (data.customFoods ? JSON.parse(data.customFoods) : null) || [];
                 favoriteFoodIds = (data.favoriteFoodIds ? JSON.parse(data.favoriteFoodIds) : null) || [];
+                pinnedFoodIds = (data.pinnedFoodIds ? JSON.parse(data.pinnedFoodIds) : null) || [];
                 foodOverrides = (data.foodOverrides ? JSON.parse(data.foodOverrides) : null) || {};
                 if (typeof applyFoodOverrides === 'function') applyFoodOverrides();
                 
-                const keys = ['fitness_profile', 'fitness_logs', 'fitness_daily', 'fitness_routines', 'fitness_templates', 'fitness_routine_plan', 'customFoods', 'foodOverrides', 'favoriteFoodIds', 'fitness_theme', 'hiddenFoodIds', 'customFoodOrder', 'gemini_api_key'];
+                const keys = ['fitness_profile', 'fitness_logs', 'fitness_daily', 'fitness_routines', 'fitness_templates', 'fitness_routine_plan', 'customFoods', 'foodOverrides', 'favoriteFoodIds', 'fitness_theme', 'hiddenFoodIds', 'customFoodOrder', 'pinnedFoodIds', 'gemini_api_key'];
                 keys.forEach(k => {
                     try { if (data[k]) localStorage.setItem(k, data[k]); } catch(e) {}
                 });
@@ -1912,6 +1921,7 @@ window.closeRestTimerBar = function() {
     restTimerState.running = false;
     restTimerState.endTime = null;
     restTimerState.minimized = false;
+    restTimerState.contextLabel = '';
     const bar = document.getElementById('rest-timer-bar');
     if (bar) bar.style.display = 'none';
 };
@@ -1926,6 +1936,9 @@ window.selectRestTimerPreset = function(seconds) {
     restTimerState.remainingSec = sec;
     restTimerState.running = false;
     restTimerState.endTime = null;
+    if (restTimerState.contextLabel && restTimerState.contextLabel.includes('已完成全部')) {
+        restTimerState.contextLabel = '';
+    }
     try { localStorage.setItem('rest_timer_default_sec', String(sec)); } catch (e) {}
     updateRestTimerUI();
 };
@@ -1936,6 +1949,7 @@ window.toggleRestTimerRunning = function() {
         stopRestAlarm();
         restTimerState.totalSec = restTimerState.defaultSec;
         restTimerState.remainingSec = restTimerState.defaultSec;
+        restTimerState.contextLabel = '';
         updateRestTimerUI();
         return;
     }
@@ -1974,6 +1988,7 @@ window.resetRestTimer = function() {
     stopRestTimerInterval();
     restTimerState.running = false;
     restTimerState.endTime = null;
+    restTimerState.contextLabel = '';
     restTimerState.totalSec = restTimerState.defaultSec;
     restTimerState.remainingSec = restTimerState.defaultSec;
     updateRestTimerUI();
@@ -2954,7 +2969,7 @@ function renderDBContent(searchQuery = '') {
             filteredFoods = visibleFoods.filter(f => f.categoryId === activeCategory);
         }
         
-        // 3. Sort by customFoodOrder if exists
+        // 3. Sort by customFoodOrder if exists, then keep pinned foods always on top
         const order = customFoodOrder[activeCategory];
         if (order && order.length > 0) {
             filteredFoods.sort((a, b) => {
@@ -2965,10 +2980,18 @@ function renderDBContent(searchQuery = '') {
                 return idxA - idxB;
             });
         }
+        if (Array.isArray(pinnedFoodIds) && pinnedFoodIds.length > 0) {
+            filteredFoods.sort((a, b) => {
+                const pinA = pinnedFoodIds.includes(a.id) ? 0 : 1;
+                const pinB = pinnedFoodIds.includes(b.id) ? 0 : 1;
+                return pinA - pinB;
+            });
+        }
     }
     
     list.innerHTML = filteredFoods.map(food => {
         const isFav = favoriteFoodIds.includes(food.id) || food.categoryId === 'custom';
+        const isPinned = Array.isArray(pinnedFoodIds) && pinnedFoodIds.includes(food.id);
         const cat = foodDatabase.categories.find(c => c.id === food.categoryId) || { icon: 'fluent-emoji-flat:fork-and-knife-with-plate', color: '#ccc' };
         const catColor = cat.color || 'var(--accent-primary)';
         const renderIcon = `<span class="iconify" data-icon="${food.icon}" style="font-size: 24px;"></span>`;
@@ -2989,6 +3012,9 @@ function renderDBContent(searchQuery = '') {
             unitName = `<div style="font-size: 12px; color: var(--text-muted); font-weight: normal; margin-top: 2px;">1份 <span style="color:#aaa;">(約 ${estWeight}g)</span></div>`;
         }
 
+        const pinBadge = isPinned
+            ? `<i class="fa-solid fa-thumbtack" style="color: var(--accent-primary); font-size: 11px; margin-left: 5px; vertical-align: middle; transform: rotate(35deg);" title="已置頂"></i>`
+            : '';
         const noteBadge = (food.note && food.note.trim())
             ? `<i class="fa-solid fa-note-sticky" style="color: #feca57; font-size: 11px; margin-left: 5px; vertical-align: middle;" title="含備註"></i>`
             : '';
@@ -2996,21 +3022,29 @@ function renderDBContent(searchQuery = '') {
         if (isFoodDBEditMode) {
             const isSelected = selectedFoodDbIds.has(food.id);
             return `
-            <div class="food-db-item edit-mode" data-id="${food.id}" style="padding-left: 8px; cursor: pointer; transition: background 0.15s ease; ${isSelected ? 'background: rgba(255, 71, 87, 0.12);' : ''}" onclick="toggleFoodSelection(event, '${food.id}')">
+            <div class="food-db-item edit-mode" data-id="${food.id}" style="padding-left: 6px; cursor: pointer; transition: background 0.15s ease; ${isSelected ? 'background: rgba(255, 71, 87, 0.12);' : ''}" onclick="toggleFoodSelection(event, '${food.id}')">
                 <div style="display:flex; align-items:center; flex: 1; min-width: 0;">
-                    <div style="margin-right: 6px; color: var(--text-muted); cursor: grab; font-size: 18px; padding: 8px 4px;" class="drag-handle" onclick="event.stopPropagation()"><i class="fa-solid fa-grip-vertical"></i></div>
-                    <div style="margin-right: 10px; display: flex; align-items: center;" onclick="event.stopPropagation()">
-                        <input type="checkbox" class="food-db-checkbox" value="${food.id}" ${isSelected ? 'checked' : ''} style="width: 20px; height: 20px; accent-color: #ff4757; cursor: pointer;" onchange="toggleFoodSelection(event, '${food.id}')">
+                    <div style="margin-right: 4px; color: var(--text-muted); cursor: grab; font-size: 16px; padding: 8px 4px;" class="drag-handle" onclick="event.stopPropagation()"><i class="fa-solid fa-grip-vertical"></i></div>
+                    <div style="margin-right: 8px; display: flex; align-items: center;" onclick="event.stopPropagation()">
+                        <input type="checkbox" class="food-db-checkbox" value="${food.id}" ${isSelected ? 'checked' : ''} style="width: 18px; height: 18px; accent-color: #ff4757; cursor: pointer;" onchange="toggleFoodSelection(event, '${food.id}')">
                     </div>
-                    <div style="margin-right: 12px; width: 44px; height: 44px; background: ${catColor}20; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${renderIcon}</div>
+                    <div style="margin-right: 10px; width: 40px; height: 40px; background: ${catColor}20; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${renderIcon}</div>
                     <div style="min-width: 0; flex: 1;">
-                        <h4 style="line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${displayName}${noteBadge}${unitName}</h4>
+                        <h4 style="line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${displayName}${pinBadge}${noteBadge}${unitName}</h4>
                         <p><span style="color: #ff6b6b; font-weight: 600;">${Math.round(food.cals * 10) / 10}</span> ${food.name.includes("100g") ? "kcal / 100g" : "kcal / 份"}</p>
                     </div>
                 </div>
-                <button style="background:transparent; border:none; padding:8px 12px; font-size:18px; color: #ff4757; flex-shrink: 0; cursor: pointer;" onclick="deleteFoodDbItem(event, '${food.id}')" title="刪除此項目">
-                    <i class="fa-solid fa-trash"></i>
-                </button>
+                <div style="display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
+                    <button style="background:transparent; border:none; padding:7px 7px; font-size:15px; color: ${isPinned ? 'var(--accent-primary)' : 'var(--text-muted)'}; cursor: pointer;" onclick="togglePinFood(event, '${food.id}')" title="${isPinned ? '取消置頂' : '置頂固定'}">
+                        <i class="fa-solid fa-thumbtack" style="transform: rotate(35deg);"></i>
+                    </button>
+                    <button style="background:transparent; border:none; padding:7px 7px; font-size:15px; color: var(--text-muted); cursor: pointer;" onclick="moveFoodToTop(event, '${food.id}')" title="移到最上面">
+                        <i class="fa-solid fa-angles-up"></i>
+                    </button>
+                    <button style="background:transparent; border:none; padding:7px 8px; font-size:16px; color: #ff4757; cursor: pointer;" onclick="deleteFoodDbItem(event, '${food.id}')" title="刪除此項目">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
             </div>
             `;
         } else {
@@ -3019,7 +3053,7 @@ function renderDBContent(searchQuery = '') {
                 <div style="display:flex; align-items:center;">
                     <div style="margin-right: 12px; width: 48px; height: 48px; background: ${catColor}20; border-radius: 12px; display: flex; align-items: center; justify-content: center;">${renderIcon}</div>
                     <div>
-                        <h4 style="line-height: 1.2;">${displayName}${noteBadge}${unitName}</h4>
+                        <h4 style="line-height: 1.2;">${displayName}${pinBadge}${noteBadge}${unitName}</h4>
                         <p><span style="color: #ff6b6b; font-weight: 600;">${Math.round(food.cals * 10) / 10}</span> ${food.name.includes("100g") ? "kcal / 100g" : "kcal / 份"}</p>
                     </div>
                 </div>
@@ -3365,6 +3399,35 @@ window.deleteFoodDbItem = function(e, id) {
         updateBatchDeleteUI();
         renderDBContent(document.getElementById('food-search-input').value);
     }
+};
+
+window.togglePinFood = function(e, id) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    if (!Array.isArray(pinnedFoodIds)) pinnedFoodIds = [];
+    if (pinnedFoodIds.includes(id)) {
+        pinnedFoodIds = pinnedFoodIds.filter(fId => fId !== id);
+    } else {
+        pinnedFoodIds.unshift(id);
+    }
+    setAndSync('pinnedFoodIds', JSON.stringify(pinnedFoodIds));
+    if (typeof triggerAutoSync === 'function') triggerAutoSync();
+    const searchEl = document.getElementById('food-search-input');
+    renderDBContent(searchEl ? searchEl.value : '');
+};
+
+window.moveFoodToTop = function(e, id) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    const list = document.getElementById('db-food-list');
+    if (!list) return;
+    const currentIds = Array.from(list.querySelectorAll('.food-db-item')).map(el => el.getAttribute('data-id')).filter(Boolean);
+    const nextOrder = [id, ...currentIds.filter(fId => fId !== id)];
+    customFoodOrder[activeCategory] = nextOrder;
+    setAndSync('customFoodOrder', JSON.stringify(customFoodOrder));
+    if (typeof triggerAutoSync === 'function') triggerAutoSync();
+    const searchEl = document.getElementById('food-search-input');
+    renderDBContent(searchEl ? searchEl.value : '');
+    const dbContent = document.getElementById('db-content');
+    if (dbContent) dbContent.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
 function closeFoodDB() {
@@ -4915,6 +4978,10 @@ function selectLogDate(dateStr) {
     document.getElementById('log-view-title').innerText = `飲食紀錄 (${m}/${dt})`;
     
     // Also update workout tab if it's active
+    if (typeof restTimerState !== 'undefined' && !restTimerState.running && !restTimerState.ringing) {
+        restTimerState.contextLabel = '';
+        if (typeof updateRestTimerUI === 'function') updateRestTimerUI();
+    }
     renderWorkout();
 }
 
