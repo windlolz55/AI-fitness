@@ -3022,42 +3022,43 @@ function renderDBContent(searchQuery = '') {
         if (isFoodDBEditMode) {
             const isSelected = selectedFoodDbIds.has(food.id);
             return `
-            <div class="food-db-item edit-mode" data-id="${food.id}" style="padding-left: 6px; cursor: pointer; transition: background 0.15s ease; ${isSelected ? 'background: rgba(255, 71, 87, 0.12);' : ''}" onclick="toggleFoodSelection(event, '${food.id}')">
-                <div style="display:flex; align-items:center; flex: 1; min-width: 0;">
-                    <div style="margin-right: 4px; color: var(--text-muted); cursor: grab; font-size: 16px; padding: 8px 4px;" class="drag-handle" onclick="event.stopPropagation()"><i class="fa-solid fa-grip-vertical"></i></div>
-                    <div style="margin-right: 8px; display: flex; align-items: center;" onclick="event.stopPropagation()">
+            <div class="food-db-item edit-mode" data-id="${food.id}" style="padding: 12px 4px 12px 6px; flex-direction: column; align-items: stretch; gap: 8px; cursor: pointer; transition: background 0.15s ease; ${isSelected ? 'background: rgba(255, 71, 87, 0.12);' : ''}" onclick="toggleFoodSelection(event, '${food.id}')">
+                <div style="display:flex; align-items:flex-start; gap: 8px; width: 100%; min-width: 0;">
+                    <div style="color: var(--text-muted); cursor: grab; font-size: 16px; padding: 4px 2px; flex-shrink: 0;" class="drag-handle" onclick="event.stopPropagation()"><i class="fa-solid fa-grip-vertical"></i></div>
+                    <div style="display: flex; align-items: center; padding-top: 3px; flex-shrink: 0;" onclick="event.stopPropagation()">
                         <input type="checkbox" class="food-db-checkbox" value="${food.id}" ${isSelected ? 'checked' : ''} style="width: 18px; height: 18px; accent-color: #ff4757; cursor: pointer;" onchange="toggleFoodSelection(event, '${food.id}')">
                     </div>
-                    <div style="margin-right: 10px; width: 40px; height: 40px; background: ${catColor}20; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${renderIcon}</div>
                     <div style="min-width: 0; flex: 1;">
-                        <h4 style="line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${displayName}${pinBadge}${noteBadge}${unitName}</h4>
-                        <p><span style="color: #ff6b6b; font-weight: 600;">${Math.round(food.cals * 10) / 10}</span> ${food.name.includes("100g") ? "kcal / 100g" : "kcal / 份"}</p>
+                        <h4 style="line-height: 1.35; margin: 0; font-size: 14px; word-break: break-word;">${displayName}${pinBadge}${noteBadge}</h4>
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; flex-wrap: wrap;">
+                            <div style="font-size: 12px; color: var(--text-muted);"><span style="color: #ff6b6b; font-weight: 600;">${Math.round(food.cals * 10) / 10}</span> ${food.name.includes("100g") ? "kcal / 100g" : "kcal / 份"} ${match ? `<span style="opacity:0.75;">${match[2]}</span>` : ''}</div>
+                            <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
+                                <button style="background: var(--bg-main); border: 1px solid ${isPinned ? 'var(--accent-primary)' : 'var(--card-border)'}; border-radius: 7px; padding: 4px 8px; font-size: 11px; font-weight: 600; color: ${isPinned ? 'var(--accent-primary)' : 'var(--text-muted)'}; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" onclick="togglePinFood(event, '${food.id}')" title="${isPinned ? '取消置頂' : '置頂固定'}">
+                                    <i class="fa-solid fa-thumbtack" style="transform: rotate(35deg);"></i>${isPinned ? '已置頂' : '置頂'}
+                                </button>
+                                <button style="background: var(--bg-main); border: 1px solid var(--card-border); border-radius: 7px; padding: 4px 8px; font-size: 11px; font-weight: 600; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" onclick="moveFoodToTop(event, '${food.id}')" title="移到最上面">
+                                    <i class="fa-solid fa-angles-up"></i>最上
+                                </button>
+                                <button style="background: var(--bg-main); border: 1px solid var(--card-border); border-radius: 7px; padding: 4px 8px; font-size: 12px; color: #ff4757; cursor: pointer;" onclick="deleteFoodDbItem(event, '${food.id}')" title="刪除此項目">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                </div>
-                <div style="display: flex; align-items: center; gap: 2px; flex-shrink: 0;">
-                    <button style="background:transparent; border:none; padding:7px 7px; font-size:15px; color: ${isPinned ? 'var(--accent-primary)' : 'var(--text-muted)'}; cursor: pointer;" onclick="togglePinFood(event, '${food.id}')" title="${isPinned ? '取消置頂' : '置頂固定'}">
-                        <i class="fa-solid fa-thumbtack" style="transform: rotate(35deg);"></i>
-                    </button>
-                    <button style="background:transparent; border:none; padding:7px 7px; font-size:15px; color: var(--text-muted); cursor: pointer;" onclick="moveFoodToTop(event, '${food.id}')" title="移到最上面">
-                        <i class="fa-solid fa-angles-up"></i>
-                    </button>
-                    <button style="background:transparent; border:none; padding:7px 8px; font-size:16px; color: #ff4757; cursor: pointer;" onclick="deleteFoodDbItem(event, '${food.id}')" title="刪除此項目">
-                        <i class="fa-solid fa-trash"></i>
-                    </button>
                 </div>
             </div>
             `;
         } else {
             return `
-            <div class="food-db-item" onclick="selectFood('${food.id}')">
-                <div style="display:flex; align-items:center;">
-                    <div style="margin-right: 12px; width: 48px; height: 48px; background: ${catColor}20; border-radius: 12px; display: flex; align-items: center; justify-content: center;">${renderIcon}</div>
-                    <div>
-                        <h4 style="line-height: 1.2;">${displayName}${pinBadge}${noteBadge}${unitName}</h4>
+            <div class="food-db-item" onclick="selectFood('${food.id}')" style="gap: 10px;">
+                <div style="display:flex; align-items:center; flex: 1; min-width: 0;">
+                    <div style="margin-right: 12px; width: 44px; height: 44px; min-width: 44px; flex-shrink: 0; background: ${catColor}20; border-radius: 12px; display: flex; align-items: center; justify-content: center;">${renderIcon}</div>
+                    <div style="min-width: 0; flex: 1;">
+                        <h4 style="line-height: 1.3; word-break: break-word;">${displayName}${pinBadge}${noteBadge}${unitName}</h4>
                         <p><span style="color: #ff6b6b; font-weight: 600;">${Math.round(food.cals * 10) / 10}</span> ${food.name.includes("100g") ? "kcal / 100g" : "kcal / 份"}</p>
                     </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
                     <button style="background:transparent; border:none; padding:4px; font-size:16px;" onclick="toggleFavorite(event, '${food.id}')">
                         ${isFav ? '<i class="fa-solid fa-heart" style="color:#ff6b6b;"></i>' : '<i class="fa-regular fa-heart" style="color:#ccc;"></i>'}
                     </button>
