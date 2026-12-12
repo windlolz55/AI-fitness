@@ -5631,15 +5631,16 @@ function closeCustomFood() {
 }
 
 function saveCustomFood() {
-    const name = document.getElementById('cf-name').value.trim();
+    const rawName = document.getElementById('cf-name').value.trim();
     const rawCal = parseFloat(document.getElementById('cf-cal').value);
+    const rawWeight = parseFloat(document.getElementById('cf-weight')?.value);
     const cals = Math.round(rawCal * 10) / 10;
     const p = Math.round((parseFloat(document.getElementById('cf-pro').value) || 0) * 10) / 10;
     const c = Math.round((parseFloat(document.getElementById('cf-carb').value) || 0) * 10) / 10;
     const f = Math.round((parseFloat(document.getElementById('cf-fat').value) || 0) * 10) / 10;
     const chosenCategory = document.getElementById('cf-category')?.value || 'custom';
 
-    if (!name) {
+    if (!rawName) {
         alert("請填寫食物名稱！");
         return;
     }
@@ -5647,6 +5648,10 @@ function saveCustomFood() {
         alert("請填寫正確的熱量數值！");
         return;
     }
+
+    const weightPerServing = (!isNaN(rawWeight) && rawWeight > 0) ? Math.round(rawWeight * 10) / 10 : null;
+    const hasSpecInName = /\([^)]+\)/.test(rawName);
+    const name = (weightPerServing && !hasSpecInName) ? `${rawName} (${weightPerServing}g)` : rawName;
 
     const catObj = foodDatabase.categories.find(cat => cat.id === chosenCategory);
 
@@ -5656,6 +5661,7 @@ function saveCustomFood() {
         name: name,
         cals: cals,
         macros: { p, c, f },
+        ...(weightPerServing ? { weightPerServing } : {}),
         icon: catObj ? catObj.icon : 'fluent-emoji-flat:memo'
     };
 
@@ -5670,6 +5676,8 @@ function saveCustomFood() {
     // Reset form
     document.getElementById('cf-name').value = '';
     document.getElementById('cf-cal').value = '';
+    const weightEl = document.getElementById('cf-weight');
+    if (weightEl) weightEl.value = '';
     document.getElementById('cf-pro').value = '';
     document.getElementById('cf-carb').value = '';
     document.getElementById('cf-fat').value = '';
